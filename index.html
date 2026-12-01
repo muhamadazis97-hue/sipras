@@ -124,7 +124,51 @@ function saveRecord(){let form=document.getElementById('recordForm');if(!form.re
 function removeRow(key,i){if(!confirm('Hapus data ini? Tindakan ini tidak dapat dibatalkan kecuali tersedia backup.'))return;let a=rows(key);a.splice(i,1);db.data[key]=a;saveDB();log('Menghapus data '+modules[key].title);render()}
 function filterTable(){let q=document.getElementById('tableSearch').value.toLowerCase();document.querySelectorAll('#dataTable tbody tr').forEach(tr=>tr.style.display=tr.innerText.toLowerCase().includes(q)?'':'none')}
 function exportCSV(key){let m=modules[key],data=rows(key),csv=[m.fields.map(f=>f[1]),...data.map(r=>m.fields.map(f=>r[f[0]]??''))].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),key+'_sipras.csv')}
-function importCSV(file,key){let reader=new FileReader();reader.onload=()=>{let lines=reader.result.split(/\r?\n/).filter(Boolean),parse=line=>{let out=[],cur='',q=false;for(let i=0;i<line.length;i++){let c=line[i];if(c==='"'&&line[i+1]==='"'){cur+='"';i++}else if(c==='"')q=!q;else if(c===','&&!q){out.push(cur);cur=''}else cur+=c}out.push(cur);return out};let headers=parse(lines.shift()).map(x=>x.trim().toLowerCase());let m=modules[key];let map=m.fields.map(f=>headers.indexOf(f[1].toLowerCase()));let added=0;lines.forEach(line=>{let vals=parse(line),obj={};m.fields.forEach((f,i)=>{if(map[i]>=0)obj[f[0]]=vals[map[i]]||''});if(Object.values(obj).some(Boolean)){m.fields.forEach(f=>{if(f[2]==='number'&&obj[f[0]])obj[f[0]]=Number(obj[f[0]])});rows(key).push(obj);added++}});saveDB();log('Impor '+added+' data '+m.title+' dari CSV');alert('Berhasil mengimpor '+added+' baris.');render()};reader.readAsText(file,'UTF-8')}
+function parseCSVText(text){
+  text=String(text||'').replace(/^\uFEFF/,'');
+  const sample=text.slice(0,12000),counts={',':0,';':0,'\t':0};let quoted=false;
+  for(let i=0;i<sample.length;i++){const c=sample[i];if(c==='"'){if(quoted&&sample[i+1]==='"'){i++;continue}quoted=!quoted}else if(!quoted&&Object.prototype.hasOwnProperty.call(counts,c))counts[c]++}
+  const delimiter=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];
+  const rowsOut=[];let row=[],cell='',inQuotes=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(c==='"'){if(inQuotes&&text[i+1]==='"'){cell+='"';i++}else inQuotes=!inQuotes}
+    else if(c===delimiter&&!inQuotes){row.push(cell);cell=''}
+    else if((c==='\n'||c==='\r')&&!inQuotes){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(v=>String(v).trim()!==''))rowsOut.push(row);row=[];cell=''}
+    else cell+=c;
+  }
+  row.push(cell);if(row.some(v=>String(v).trim()!==''))rowsOut.push(row);
+  return {rows:rowsOut,delimiter};
+}
+function normalizeCSVHeader(value){return String(value??'').replace(/^\uFEFF/,'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'')}
+function importCSV(file,key){
+  if(!modules[key]){alert('Modul tujuan tidak dikenali.');return}
+  const reader=new FileReader();reader.onload=()=>{
+    try{
+      const parsed=parseCSVText(reader.result),table=parsed.rows;
+      if(table.length<2)throw Error('File CSV kosong atau hanya berisi judul kolom.');
+      const headers=table[0].map(normalizeCSVHeader),m=modules[key];
+      const map=m.fields.map(f=>{let candidates=[normalizeCSVHeader(f[0]),normalizeCSVHeader(f[1])];return headers.findIndex(h=>candidates.includes(h))});
+      const matched=map.filter(i=>i>=0).length;
+      if(!matched)throw Error('Judul kolom pada CSV tidak cocok dengan modul '+m.title+'. Gunakan template dengan Ekspor CSV terlebih dahulu.');
+      const missing=m.fields.filter((f,i)=>map[i]<0).map(f=>f[1]);
+      const imported=[];let skipped=0;
+      for(let ri=1;ri<table.length;ri++){
+        const vals=table[ri],obj={};
+        m.fields.forEach((f,i)=>{if(map[i]>=0){let v=String(vals[map[i]]??'').trim();if(f[2]==='number'&&v){v=v.replace(/\s/g,'');if(v.includes(',')&&!v.includes('.'))v=v.replace(',','.');else v=v.replace(/,/g,'');const n=Number(v);v=Number.isFinite(n)?n:''}obj[f[0]]=v}});
+        if(Object.values(obj).some(v=>String(v??'').trim()!==''))imported.push(obj);else skipped++;
+      }
+      if(!imported.length)throw Error('Tidak ada baris data yang dapat dibaca. Periksa isi CSV dan pastikan baris pertama berisi judul kolom.');
+      const existing=rows(key);db.data[key]=existing.concat(imported);saveDB();
+      log('Impor '+imported.length+' data '+m.title+' dari CSV');
+      let msg='Berhasil mengimpor '+imported.length+' baris ke '+m.title+'.';
+      if(missing.length)msg+=' Kolom yang tidak ditemukan (dikosongkan): '+missing.join(', ')+'.';
+      if(skipped)msg+=' '+skipped+' baris kosong dilewati.';
+      alert(msg);render();
+    }catch(err){alert('Impor CSV gagal: '+err.message+'\n\nTips: buka file di Excel, pilih Simpan Sebagai > CSV UTF-8, lalu gunakan file tersebut. Anda juga dapat mengekspor CSV kosong dari modul SIPRAS sebagai template.');}
+  };
+  reader.onerror=()=>alert('File CSV tidak dapat dibaca oleh browser.');
+  reader.readAsText(file,'UTF-8');
+}
 document.getElementById('csvFile').addEventListener('change',e=>{if(e.target.files[0])importCSV(e.target.files[0],e.target.dataset.module);e.target.value=''});
 function reportPage(){let inv=rows('inventaris'),sum=inv.reduce((a,x)=>a+Number(x.nilai||0),0),profile=db.profile,logo=db.settings.logo,letter=db.settings.letterhead;let sections=Object.entries(modules).map(([key,m])=>{let data=rows(key);return `<section class="report-section"><h2>${esc(m.title)}</h2><p class="report-desc">${esc(m.desc)}</p>${data.length?`<div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th>${m.fields.map(f=>`<th>${esc(f[1])}</th>`).join('')}<th>Tautan Dokumentasi</th></tr></thead><tbody>${data.map((r,i)=>`<tr><td>${i+1}</td>${m.fields.map(f=>`<td>${esc(r[f[0]]??'—')}</td>`).join('')}<td>${r.driveUrl?`<a href="${esc(r.driveUrl)}">${esc(r.driveLabel||'Buka Drive')}</a>`:'—'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Belum ada data yang dicatat.</p>'}</section>`}).join('');return `<div class="welcome no-print"><div><h1>Generator Laporan Lengkap</h1><div class="muted">Gabungan seluruh data SIPRAS dalam format laporan administrasi yang dapat dicetak atau disimpan sebagai PDF.</div></div><button class="btn primary" onclick="window.print()">Cetak / Simpan PDF</button></div><article class="report-document">${letter?`<img class="report-letterhead" src="${letter}">`:`<header class="report-head">${logo?`<img src="${logo}" class="report-logo">`:''}<div><h1>${esc(profile.school||'Nama Sekolah')}</h1><p>${esc(profile.address||'')}</p><p>${esc(profile.contact||'')}</p></div></header><hr>`}<h1 class="report-title">LAPORAN SARANA DAN PRASARANA SEKOLAH</h1><p class="report-subtitle">Tahun Anggaran ${esc(profile.year||new Date().getFullYear())}</p><h2>I. Ringkasan Eksekutif</h2><p>Laporan ini disusun berdasarkan data yang tercatat pada aplikasi SIPRAS untuk ${esc(profile.school)}.</p><div class="grid stats">${stat('Jumlah Barang',inv.length,'📦')}${stat('Nilai Perolehan',rupiah(sum),'💰')}${stat('Jumlah Ruangan',rows('ruangan').length,'🏢')}${stat('Jumlah Arsip',rows('arsip').length,'🗃️')}</div><h2>II. Rekap Kondisi Inventaris</h2><table class="data-table"><thead><tr><th>Kondisi</th><th>Jumlah</th></tr></thead><tbody>${['Baik','Rusak Ringan','Rusak Berat'].map(c=>`<tr><td>${c}</td><td>${inv.filter(x=>x.kondisi===c).length}</td></tr>`).join('')}</tbody></table><h2>III. Data dan Dokumentasi per Modul</h2>${sections}<div class="report-sign"><p>${esc(profile.address||'')}, ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</p><p>Mengetahui,<br>Kepala Sekolah</p><br><br><p><b><u>${esc(profile.principal||'................................')}</u></b></p><p>Waka Sarana dan Prasarana</p><br><br><p><b><u>${esc(profile.waka||'................................')}</u></b></p></div><p class="report-note">Catatan: Dokumen ini merupakan rekap administratif berdasarkan data yang diinput ke SIPRAS. Verifikasi data, klasifikasi aset, nilai, dan ketentuan resmi sebelum ditandatangani atau disampaikan sebagai laporan formal.</p></article>`}
 
