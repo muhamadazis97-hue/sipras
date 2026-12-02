@@ -281,6 +281,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     db.data.gedung=Array.isArray(db.data.gedung)?db.data.gedung:[];
     db.data.ruangan=Array.isArray(db.data.ruangan)?db.data.ruangan:[];
     db.data.peminjamanruang=Array.isArray(db.data.peminjamanruang)?db.data.peminjamanruang:[];
+    db.data.barangruangan=Array.isArray(db.data.barangruangan)?db.data.barangruangan:[];
     db.data.riwayatAset=Array.isArray(db.data.riwayatAset)?db.data.riwayatAset:[];
     db.data.gedung.forEach(x=>x._id=x._id||uid());
     db.data.ruangan.forEach(x=>x._id=x._id||uid());
@@ -307,6 +308,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
   modules.inventaris.fields=[
     ['kode','Kode Inventaris','text'],['nama','Nama Barang','text'],
     ['kategori','Kategori','select',['Peralatan dan Mesin','Mebel','Elektronik','Buku/Perpustakaan','Bangunan','Tanah','Peralatan Laboratorium','Lainnya']],
+    ['kib','Kelompok KIB','select',['A - Tanah','B - Peralatan dan Mesin','C - Gedung dan Bangunan','D - Jalan, Irigasi dan Jaringan','E - Aset Tetap Lainnya','F - Konstruksi Dalam Pengerjaan']],
     ['merk','Merek / Spesifikasi','text'],['jumlah','Jumlah','number'],['satuan','Satuan','text'],
     ['gedungId','Gedung','text'],['ruanganId','Ruangan','text'],['lokasi','Lokasi / Ruangan','text'],
     ['tanggal','Tanggal Perolehan','date'],['sumber','Sumber Dana','select',['BOS','APBD','APBN','Hibah','Komite','Lainnya']],
@@ -477,44 +479,98 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     saveDB();log((index===null?'Menambahkan ':'Memperbarui ')+modules[key].title);closeModal();render();
   }
 
+  function v5OpenRoomLegacyItemForm(){
+    const gid=document.getElementById('roomFilterG')?.value||'';
+    const rid=document.getElementById('roomFilterR')?.value||'';
+    if(!gid){alert('Pilih Gedung terlebih dahulu.');document.getElementById('roomFilterG')?.focus();return;}
+    if(!rid){alert('Pilih Ruangan terlebih dahulu.');document.getElementById('roomFilterR')?.focus();return;}
+    const g=rows('gedung').find(x=>x._id===gid),r=rows('ruangan').find(x=>x._id===rid);
+    if(!g||!r||r.gedungId!==gid){alert('Ruangan tidak sesuai dengan Gedung terpilih.');return;}
+    const form=`<form id="legacyRoomItemForm" class="formgrid">
+      <div class="field"><label>Kode / Nomor Barang Lama</label><input name="kode" placeholder="Contoh: LAMA-001"></div>
+      <div class="field"><label>Nama Barang</label><input name="nama" required placeholder="Contoh: Meja Siswa Lama"></div>
+      <div class="field"><label>Kategori</label><select name="kategori"><option>Perabot</option><option>Elektronik</option><option>Peralatan</option><option>Buku/Perpustakaan</option><option>Olahraga</option><option>Lainnya</option></select></div>
+      <div class="field"><label>Merek / Spesifikasi</label><input name="merk"></div>
+      <div class="field"><label>Jumlah</label><input name="jumlah" type="number" min="0" value="1" required></div>
+      <div class="field"><label>Satuan</label><input name="satuan" value="unit"></div>
+      <div class="field"><label>Tahun Perolehan / Perkiraan</label><input name="tahun" type="number" min="1900" max="2100" placeholder="Contoh: 2019"></div>
+      <div class="field"><label>Kondisi</label><select name="kondisi"><option>Baik</option><option>Rusak Ringan</option><option>Rusak Berat</option></select></div>
+      <div class="field"><label>Nilai / Perkiraan Nilai (Rp)</label><input name="nilai" type="number" min="0" value="0"></div>
+      <div class="field"><label>Sumber</label><input name="sumber" placeholder="Sumber/dari pengadaan lama"></div>
+      <div class="field full"><label>Gedung</label><input value="${esc(g.kode)} · ${esc(g.nama)}" readonly></div>
+      <div class="field full"><label>Ruangan</label><input value="${esc(r.kode)} · ${esc(r.nama)}" readonly></div>
+      <div class="field full"><label>Keterangan</label><textarea name="catatan" placeholder="Catatan barang lama yang belum masuk inventaris tahun berjalan"></textarea></div>
+    </form>`;
+    document.getElementById('modalTitle').textContent='Tambah Barang Lama di Ruangan';
+    document.getElementById('modalBody').innerHTML=form;
+    document.getElementById('modal').classList.add('show');
+    document.getElementById('saveBtn').style.display='';
+    document.getElementById('saveBtn').onclick=()=>{
+      const f=document.getElementById('legacyRoomItemForm');if(!f.reportValidity())return;
+      const o=Object.fromEntries(new FormData(f));o._id=uid();o.gedungId=gid;o.ruanganId=rid;o.gedungNama=g.nama;o.gedungKode=g.kode;o.ruanganNama=r.nama;o.ruanganKode=r.kode;o.lokasi=r.kode+' · '+r.nama;o.jumlah=Number(o.jumlah||0);o.nilai=Number(o.nilai||0);o.assetStatus='Barang Lama';
+      const a=rows('barangruangan');a.push(o);db.data.barangruangan=a;saveDB();log('Menambahkan barang lama '+o.nama+' pada '+r.nama);closeModal();render();
+    };
+  }
+
+  function v5RoomFilter(){
+    const gEl=document.getElementById('roomFilterG'),rEl=document.getElementById('roomFilterR');
+    if(!gEl||!rEl)return;
+    const gid=gEl.value||'';
+    const currentRid=rEl.value||'';
+    const rs=rows('ruangan').filter(r=>!gid||r.gedungId===gid);
+    rEl.innerHTML='<option value="">'+(gid?'Pilih ruangan...':'Semua ruangan')+'</option>'+rs.map(r=>`<option value="${esc(r._id)}">${esc(r.kode)} · ${esc(r.nama)}</option>`).join('');
+    if(rs.some(r=>r._id===currentRid))rEl.value=currentRid;
+    else if(gid&&rs.length===1)rEl.value=rs[0]._id;
+    rEl.disabled=!!gid&&rs.length===0;
+    const rid=rEl.value||'';
+    const inv=rows('inventaris').filter(a=>(!gid||a.gedungId===gid)&&(!rid||a.ruanganId===rid));
+    const old=rows('barangruangan').filter(a=>(!gid||a.gedungId===gid)&&(!rid||a.ruanganId===rid));
+    const qty=inv.reduce((s,a)=>s+Number(a.jumlah||0),0),val=inv.reduce((s,a)=>s+Number(a.nilai||0),0);
+    const good=inv.filter(a=>a.kondisi==='Baik').length,bad=inv.filter(a=>a.kondisi!=='Baik').length;
+    const result=document.getElementById('roomInventoryResult');if(!result)return;
+    result.innerHTML=`<div class="grid stats">${stat('Inventaris Tahun Berjalan',inv.length,'📦')}${stat('Total Unit',qty,'🔢')}${stat('Nilai Inventaris',`<span class="money">${rupiah(val)}</span>`,'💰')}${stat('Perlu Perhatian',bad,'⚠️')}</div>
+    <div class="card" style="margin:14px 0"><h3>Inventaris Tahun Berjalan <span class="pill good">Terhubung ke Inventaris</span></h3><div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th><th>Kode</th><th>Barang</th><th>Jumlah</th><th>Satuan</th><th>Kondisi</th><th>Nilai</th><th>Aksi</th></tr></thead><tbody>
+    ${inv.length?inv.map((a,i)=>`<tr><td>${i+1}</td><td>${esc(a.kode)}</td><td>${esc(a.nama)}</td><td>${a.jumlah}</td><td>${esc(a.satuan)}</td><td>${cell(a.kondisi,'kondisi')}</td><td class="money">${esc(rupiah(a.nilai))}</td><td><button class="btn smallbtn" onclick="v5ShowAssetDetail('${a._id}')">Detail</button> <button class="btn smallbtn" onclick="v5OpenInventoryForm(${rows('inventaris').findIndex(x=>x._id===a._id)})">Edit</button></td></tr>`).join(''):`<tr><td colspan="8" class="empty">Belum ada inventaris tahun berjalan pada filter ini.</td></tr>`}
+    </tbody></table></div></div>
+    <div class="card" style="margin:14px 0"><h3>Barang Lama / Barang yang Sudah Ada di Ruangan <span class="pill">${old.length} data</span></h3><p class="small muted">Bagian ini untuk barang yang sudah lama berada di ruangan tetapi belum tercatat sebagai inventaris tahun berjalan. Data disimpan terpisah dan tidak mengubah inventaris tahunan.</p><div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th><th>Kode</th><th>Barang</th><th>Jumlah</th><th>Satuan</th><th>Tahun</th><th>Kondisi</th><th>Aksi</th></tr></thead><tbody>
+    ${old.length?old.map((a,i)=>`<tr><td>${i+1}</td><td>${esc(a.kode||'—')}</td><td>${esc(a.nama)}</td><td>${a.jumlah}</td><td>${esc(a.satuan)}</td><td>${esc(a.tahun||'—')}</td><td>${cell(a.kondisi,'kondisi')}</td><td><button class="btn smallbtn" onclick="v5EditLegacyRoomItem('${a._id}')">Edit</button> <button class="btn smallbtn danger" onclick="v5DeleteLegacyRoomItem('${a._id}')">Hapus</button></td></tr>`).join(''):`<tr><td colspan="8" class="empty">Belum ada barang lama pada ruangan ini.</td></tr>`}
+    </tbody></table></div></div>
+    <div class="quick" style="margin-top:12px"><button class="btn" onclick="v5PrintRoom('${gid}','${rid}')">🖨 Cetak daftar ruangan</button><button class="btn" onclick="v5PrintRoomBA('${gid}','${rid}')">📄 Cetak berita acara pemeriksaan</button></div>`;
+  }
+
+  function v5EditLegacyRoomItem(id){
+    const a=rows('barangruangan'),i=a.findIndex(x=>x._id===id);if(i<0)return;
+    const old=a[i],g=rows('gedung').find(x=>x._id===old.gedungId),r=rows('ruangan').find(x=>x._id===old.ruanganId);
+    document.getElementById('modalTitle').textContent='Edit Barang Lama di Ruangan';
+    document.getElementById('modalBody').innerHTML=`<form id="legacyRoomItemForm" class="formgrid">
+      <div class="field"><label>Kode / Nomor Barang Lama</label><input name="kode" value="${esc(old.kode||'')}"></div><div class="field"><label>Nama Barang</label><input name="nama" value="${esc(old.nama||'')}" required></div>
+      <div class="field"><label>Kategori</label><input name="kategori" value="${esc(old.kategori||'')}" ></div><div class="field"><label>Merek / Spesifikasi</label><input name="merk" value="${esc(old.merk||'')}"></div>
+      <div class="field"><label>Jumlah</label><input name="jumlah" type="number" min="0" value="${esc(old.jumlah??0)}" required></div><div class="field"><label>Satuan</label><input name="satuan" value="${esc(old.satuan||'unit')}"></div>
+      <div class="field"><label>Tahun</label><input name="tahun" type="number" min="1900" max="2100" value="${esc(old.tahun||'')}"></div><div class="field"><label>Kondisi</label><select name="kondisi">${['Baik','Rusak Ringan','Rusak Berat'].map(x=>`<option ${old.kondisi===x?'selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Nilai / Perkiraan Nilai (Rp)</label><input name="nilai" type="number" min="0" value="${esc(old.nilai||0)}"></div><div class="field"><label>Sumber</label><input name="sumber" value="${esc(old.sumber||'')}"></div>
+      <div class="field full"><label>Lokasi</label><input value="${esc((g?.kode||old.gedungKode||'')+' · '+(g?.nama||old.gedungNama||''))} / ${esc((r?.kode||old.ruanganKode||'')+' · '+(r?.nama||old.ruanganNama||''))}" readonly></div>
+      <div class="field full"><label>Keterangan</label><textarea name="catatan">${esc(old.catatan||'')}</textarea></div></form>`;
+    document.getElementById('modal').classList.add('show');document.getElementById('saveBtn').style.display='';
+    document.getElementById('saveBtn').onclick=()=>{const f=document.getElementById('legacyRoomItemForm');if(!f.reportValidity())return;const o=Object.fromEntries(new FormData(f));Object.assign(old,o,{jumlah:Number(o.jumlah||0),nilai:Number(o.nilai||0)});db.data.barangruangan=a;saveDB();log('Memperbarui barang lama '+old.nama);closeModal();render();};
+  }
+  function v5DeleteLegacyRoomItem(id){if(!confirm('Hapus barang lama ini?'))return;db.data.barangruangan=rows('barangruangan').filter(x=>x._id!==id);saveDB();render();}
+
   function v5AddInventoryForRoom(){
     const gid=document.getElementById('roomFilterG')?.value||'';
     const rid=document.getElementById('roomFilterR')?.value||'';
-    if(!gid){
-      alert('Pilih Gedung terlebih dahulu.');
-      document.getElementById('roomFilterG')?.focus();
-      return;
-    }
-    if(!rid){
-      alert('Pilih Ruangan terlebih dahulu.');
-      document.getElementById('roomFilterR')?.focus();
-      return;
-    }
-    window.v5PendingInventoryLocation={gedungId:gid,ruanganId:rid};
-    openForm('inventaris');
+    if(!gid){alert('Pilih Gedung terlebih dahulu.');document.getElementById('roomFilterG')?.focus();return;}
+    if(!rid){alert('Pilih Ruangan terlebih dahulu.');document.getElementById('roomFilterR')?.focus();return;}
+    const room=rows('ruangan').find(r=>r._id===rid);if(!room||room.gedungId!==gid){alert('Ruangan tidak sesuai dengan Gedung terpilih.');return;}
+    window.v5PendingInventoryLocation={gedungId:gid,ruanganId:rid};openForm('inventaris');
   }
   function roomInventoryPage(){
-    const gs=rows('gedung'),rs=rows('ruangan'),inv=rows('inventaris');
-    const canAdd=gs.length>0&&rs.length>0;
-    return `<div class="modulehead"><div><h1>Pendataan Barang per Ruangan</h1><div class="muted">Inventaris terpusat berdasarkan master gedung dan ruangan.</div></div><button class="btn primary" ${canAdd?'':'disabled'} onclick="v5AddInventoryForRoom()">＋ Tambah Barang</button></div>
-    ${canAdd?'':'<div class="notice warnbox">Belum dapat menambah barang. Buat minimal satu Gedung dan satu Ruangan terlebih dahulu melalui Master Gedung → ＋ Ruangan.</div>'}
-    <div class="card" style="margin:14px 0"><div class="formgrid">
-      <div class="field"><label>Gedung</label><select id="roomFilterG" onchange="v5RoomFilter()"><option value="">Semua gedung</option>${gs.map(g=>`<option value="${esc(g._id)}">${esc(g.kode)} · ${esc(g.nama)}</option>`).join('')}</select></div>
-      <div class="field"><label>Ruangan</label><select id="roomFilterR" onchange="v5RoomFilter()"><option value="">Semua ruangan</option>${rs.map(r=>`<option value="${esc(r._id)}">${esc(r.kode)} · ${esc(r.nama)}</option>`).join('')}</select></div>
-    </div></div>
-    <div id="roomInventoryResult"></div>`;
+    const gs=rows('gedung');
+    return `<div class="modulehead"><div><h1>Pendataan Barang per Ruangan</h1><div class="muted">Inventaris tahun berjalan dan barang lama dipisahkan, tetapi keduanya tetap terikat pada Master Gedung dan Master Ruangan.</div></div><button class="btn primary" onclick="v5OpenRoomLegacyItemForm()">＋ Tambah Barang</button></div>
+    ${gs.length?'':'<div class="notice warnbox">Belum ada Gedung. Buat Gedung terlebih dahulu melalui Master Gedung.</div>'}
+    <div class="card" style="margin:14px 0"><div class="formgrid"><div class="field"><label>Gedung</label><select id="roomFilterG" onchange="v5RoomFilter()"><option value="">Pilih gedung...</option>${gs.map(g=>`<option value="${esc(g._id)}">${esc(g.kode)} · ${esc(g.nama)}</option>`).join('')}</select></div><div class="field"><label>Ruangan</label><select id="roomFilterR" onchange="v5RoomFilter()" disabled><option value="">Pilih Gedung terlebih dahulu</option></select></div></div></div>
+    <div id="roomInventoryResult"><div class="empty">Pilih Gedung dan Ruangan untuk melihat data barang.</div></div>`;
   }
-  function v5RoomFilter(){
-    const gid=document.getElementById('roomFilterG')?.value||'',rid=document.getElementById('roomFilterR')?.value||'';
-    const inv=rows('inventaris').filter(a=>(!gid||a.gedungId===gid)&&(!rid||a.ruanganId===rid));
-    const qty=inv.reduce((s,a)=>s+Number(a.jumlah||0),0),val=inv.reduce((s,a)=>s+Number(a.nilai||0),0);
-    const good=inv.filter(a=>a.kondisi==='Baik').length,bad=inv.filter(a=>a.kondisi!=='Baik').length;
-    document.getElementById('roomInventoryResult').innerHTML=`<div class="grid stats">${stat('Jenis Barang',inv.length,'📦')}${stat('Total Unit',qty,'🔢')}${stat('Nilai Aset',`<span class="money">${rupiah(val)}</span>`,'💰')}${stat('Perlu Perhatian',bad,'⚠️')}</div>
-    <div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th><th>Kode</th><th>Barang</th><th>Jumlah</th><th>Satuan</th><th>Kondisi</th><th>Nilai</th><th>Aksi</th></tr></thead><tbody>
-    ${inv.length?inv.map((a,i)=>`<tr><td>${i+1}</td><td>${esc(a.kode)}</td><td>${esc(a.nama)}</td><td>${a.jumlah}</td><td>${esc(a.satuan)}</td><td>${cell(a.kondisi,'kondisi')}</td><td class="money">${esc(rupiah(a.nilai))}</td><td><button class="btn smallbtn" onclick="v5ShowAssetDetail('${a._id}')">Detail</button> <button class="btn smallbtn" onclick="openForm('inventaris',${rows('inventaris').findIndex(x=>x._id===a._id)})">Edit</button></td></tr>`).join(''):`<tr><td colspan="8" class="empty">Belum ada barang pada filter ini.</td></tr>`}
-    </tbody></table></div>
-    <div class="quick" style="margin-top:12px"><button class="btn" onclick="v5PrintRoom('${gid}','${rid}')">🖨 Cetak daftar ruangan</button><button class="btn" onclick="v5PrintRoomBA('${gid}','${rid}')">📄 Cetak berita acara pemeriksaan</button></div>`;
-  }
+
   function v5OpenInventoryForm(index=null){
     return openForm('inventaris',index);
   }
@@ -635,8 +691,8 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
   }
   window.v5ToggleTheme=function(){db.settings.theme=(db.settings.theme||'light')==='dark'?'light':'dark';saveDB();applyTheme()};
   window.v5SetAccent=function(v){document.documentElement.style.setProperty('--accent',v);document.documentElement.style.setProperty('--blue',v);db.settings.accent=v;saveDB()};
-  window.v5ShowAssetDetail=v5ShowAssetDetail;window.v5OpenBuilding=v5OpenBuilding;window.v5AddRoomToBuilding=v5AddRoomToBuilding;window.v5DeleteBuilding=v5DeleteBuilding;window.v5FilterRooms=v5FilterRooms;window.v5PrintRoom=v5PrintRoom;window.v5PrintRoomBA=v5PrintRoomBA;window.v5AddInventoryForRoom=v5AddInventoryForRoom;window.v5RoomFilter=v5RoomFilter;window.v5ShowRoomQR=v5ShowRoomQR;window.openForm=openForm;window.navigate=navigate;
-  window.v5OpenFacilityLoan=v5OpenFacilityLoan;window.v5DeleteFacilityLoan=v5DeleteFacilityLoan;window.v5AddYear=v5AddYear;window.v5SwitchYear=v5SwitchYear;window.v5PrintRoomBA=v5PrintRoomBA;window.v5AddInventoryForRoom=v5AddInventoryForRoom;window.v5RoomFilter=v5RoomFilter;window.v5ShowRoomQR=v5ShowRoomQR;
+  window.v5ShowAssetDetail=v5ShowAssetDetail;window.v5OpenBuilding=v5OpenBuilding;window.v5AddRoomToBuilding=v5AddRoomToBuilding;window.v5DeleteBuilding=v5DeleteBuilding;window.v5FilterRooms=v5FilterRooms;window.v5PrintRoom=v5PrintRoom;window.v5PrintRoomBA=v5PrintRoomBA;window.v5AddInventoryForRoom=v5AddInventoryForRoom;window.v5OpenRoomLegacyItemForm=v5OpenRoomLegacyItemForm;window.v5EditLegacyRoomItem=v5EditLegacyRoomItem;window.v5DeleteLegacyRoomItem=v5DeleteLegacyRoomItem;window.v5RoomFilter=v5RoomFilter;window.v5ShowRoomQR=v5ShowRoomQR;window.openForm=openForm;window.navigate=navigate;
+  window.v5OpenFacilityLoan=v5OpenFacilityLoan;window.v5DeleteFacilityLoan=v5DeleteFacilityLoan;window.v5AddYear=v5AddYear;window.v5SwitchYear=v5SwitchYear;window.v5PrintRoomBA=v5PrintRoomBA;window.v5AddInventoryForRoom=v5AddInventoryForRoom;window.v5OpenRoomLegacyItemForm=v5OpenRoomLegacyItemForm;window.v5EditLegacyRoomItem=v5EditLegacyRoomItem;window.v5DeleteLegacyRoomItem=v5DeleteLegacyRoomItem;window.v5RoomFilter=v5RoomFilter;window.v5ShowRoomQR=v5ShowRoomQR;
 
   function v5PrintRoomBA(gid,rid){ return v5PrintRoom(gid,rid,true); }
 
@@ -791,14 +847,55 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
 
 
 
-  // KIB is a projection of the inventory master, not a second database.
-  function v5KibPage(){
-    const inv=rows('inventaris');const groups=['A - Tanah','B - Peralatan dan Mesin','C - Gedung dan Bangunan','D - Jalan, Irigasi dan Jaringan','E - Aset Tetap Lainnya','F - Konstruksi Dalam Pengerjaan'];
-    return `<div class="modulehead"><div><h1>Kartu Inventaris (KIB)</h1><div class="muted">Data KIB ditarik langsung dari Inventaris Barang. Tidak ada penginputan barang kedua.</div></div><button class="btn" onclick="window.print()">🖨 Cetak KIB</button></div>
-    <div class="toolbar"><div class="toolbar-left"><input class="search" id="tableSearch" placeholder="Cari kode, barang, ruangan..." oninput="filterTable()"></div><div class="toolbar-right"><button class="btn" onclick="exportCSV('inventaris')">⇩ Ekspor Inventaris/KIB</button></div></div>
-    <div class="notice greenbox">${inv.length} aset aktif pada tahun ${db.years.activeYear}. Perubahan pada inventaris akan langsung tercermin pada KIB.</div>
-    ${groups.map(g=>{const a=inv.filter(x=>(x.kib||'')===g&&x.assetStatus!=='Dihapuskan');return `<div class="card" style="margin:14px 0"><h3>${esc(g)} <span class="pill">${a.length} aset</span></h3><div class="tablewrap"><table class="data-table" id="dataTable"><thead><tr><th>No.</th><th>Kode</th><th>Nama/Spesifikasi</th><th>Gedung/Ruangan</th><th>Jumlah</th><th>Kondisi</th><th>Tanggal</th><th>Nilai</th><th>Aksi</th></tr></thead><tbody>${a.length?a.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.kode)}</td><td>${esc(x.nama)}<br><span class="small muted">${esc(x.merk||'')}</span></td><td>${esc(x.gedungNama||'')} / ${esc(x.ruanganNama||x.lokasi||'')}</td><td>${esc(x.jumlah)} ${esc(x.satuan)}</td><td>${cell(x.kondisi,'kondisi')}</td><td>${esc(x.tanggal||'—')}</td><td>${esc(rupiah(x.nilai))}</td><td><button class="btn smallbtn" onclick="v5ShowAssetDetail('${x._id}')">Detail</button></td></tr>`).join(''):`<tr><td colspan="9" class="empty">Tidak ada aset pada kelompok ini.</td></tr>`}</tbody></table></div></div>`}).join('')}`;
+  // KIB is linked to the inventory master but also permits independent/manual entries.
+  function v5OpenKibForm(id=null){
+    const a=id?rows('kib').find(x=>x._id===id):{};
+    const inv=rows('inventaris');
+    document.getElementById('modalTitle').textContent=id?'Edit KIB':'Tambah KIB';
+    document.getElementById('modalBody').innerHTML=`<form id="kibForm" class="formgrid">
+      <div class="field full"><label>Hubungkan dengan Inventaris</label><select id="kibInventarisId" name="inventarisId" onchange="v5FillKibFromInventory(this.value)"><option value="">— Input manual / tidak ditautkan —</option>${inv.map(x=>`<option value="${esc(x._id)}" ${a.inventarisId===x._id?'selected':''}>${esc(x.kode)} · ${esc(x.nama)} · ${esc(x.gedungNama||'')} / ${esc(x.ruanganNama||x.lokasi||'')}</option>`).join('')}</select><small class="muted">Jika inventaris dipilih, kolom di bawah otomatis diisi. Anda tetap dapat mengubahnya secara manual sebelum menyimpan.</small></div>
+      <div class="field"><label>Nomor KIB / Register</label><input name="kode" value="${esc(a.kode||'')}"></div>
+      <div class="field"><label>Kelompok KIB</label><select name="jenis">${['A - Tanah','B - Peralatan dan Mesin','C - Gedung dan Bangunan','D - Jalan, Irigasi dan Jaringan','E - Aset Tetap Lainnya','F - Konstruksi Dalam Pengerjaan'].map(x=>`<option ${a.jenis===x?'selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Nama Barang / Aset</label><input id="kibNama" name="nama" value="${esc(a.nama||'')}" required></div>
+      <div class="field"><label>Lokasi</label><input id="kibLokasi" name="lokasi" value="${esc(a.lokasi||'')}"></div>
+      <div class="field"><label>Tanggal Perolehan</label><input id="kibTanggal" name="tanggal" type="date" value="${esc(a.tanggal||'')}"></div>
+      <div class="field"><label>Luas / Volume</label><input id="kibLuas" name="luas" value="${esc(a.luas||'')}"></div>
+      <div class="field"><label>Nilai Perolehan (Rp)</label><input id="kibNilai" name="nilai" type="number" min="0" value="${esc(a.nilai||0)}"></div>
+      <div class="field"><label>Nomor Dokumen</label><input name="dokumen" value="${esc(a.dokumen||'')}"></div>
+      <div class="field"><label>Kondisi</label><select id="kibKondisi" name="kondisi">${['Baik','Rusak Ringan','Rusak Berat'].map(x=>`<option ${a.kondisi===x?'selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="field full"><label>Keterangan</label><textarea name="catatan">${esc(a.catatan||'')}</textarea></div>
+    </form>`;
+    if(a.inventarisId)v5FillKibFromInventory(a.inventarisId,true);
+    document.getElementById('modal').classList.add('show');document.getElementById('saveBtn').style.display='';
+    document.getElementById('saveBtn').onclick=()=>{
+      const f=document.getElementById('kibForm');if(!f.reportValidity())return;
+      const o=Object.fromEntries(new FormData(f));o._id=a._id||uid();o.nilai=Number(o.nilai||0);o.assetStatus='Aktif';
+      const arr=rows('kib'),idx=id?arr.findIndex(x=>x._id===id):-1;if(idx<0)arr.push(o);else arr[idx]=o;db.data.kib=arr;saveDB();log((id?'Memperbarui':'Menambahkan')+' KIB '+o.kode);closeModal();render();
+    };
   }
+  function v5FillKibFromInventory(id,initial=false){
+    const a=rows('inventaris').find(x=>x._id===id);if(!a)return;
+    const set=(n,v)=>{const el=document.getElementById(n);if(el&&(!initial||!el.value))el.value=v??''};
+    set('kibNama',a.nama);set('kibLokasi',(a.gedungNama||'')+' / '+(a.ruanganNama||a.lokasi||''));set('kibTanggal',a.tanggal);set('kibNilai',a.nilai);set('kibKondisi',a.kondisi);
+    const form=document.getElementById('kibForm');if(form){const jenis=form.elements['jenis'];if(jenis&&a.kib)jenis.value=a.kib;const kode=form.elements['kode'];if(kode&&!kode.value)kode.value=a.kode;}
+  }
+  function v5KibPage(){
+    const inv=rows('inventaris').filter(x=>x.assetStatus!=='Dihapuskan'),manual=rows('kib');
+    return `<div class="modulehead"><div><h1>Kartu Inventaris Barang (KIB)</h1><div class="muted">KIB otomatis mengambil data dari Inventaris Barang. Entri manual tetap tersedia untuk data KIB yang belum memiliki inventaris.</div></div><div class="quick"><button class="btn primary" onclick="v5OpenKibForm()">＋ Tambah KIB</button><button class="btn" onclick="window.print()">🖨 Cetak KIB</button></div></div>
+    <div class="toolbar"><div class="toolbar-left"><input class="search" id="tableSearch" placeholder="Cari kode, barang, ruangan..." oninput="filterTable()"></div><div class="toolbar-right"><button class="btn" onclick="exportCSV('inventaris')">⇩ Ekspor Inventaris</button><button class="btn" onclick="exportCSV('kib')">⇩ Ekspor KIB Manual</button></div></div>
+    <div class="notice greenbox">${inv.length} aset inventaris terhubung otomatis. Perubahan pada Inventaris Barang akan menjadi sumber data KIB. Entri manual ditampilkan terpisah.</div>
+    <div class="card" style="margin:14px 0"><h3>KIB Terhubung Inventaris <span class="pill good">Otomatis</span></h3><div class="tablewrap"><table class="data-table" id="dataTable"><thead><tr><th>No.</th><th>Kode</th><th>Nama/Spesifikasi</th><th>Gedung/Ruangan</th><th>Kelompok</th><th>Jumlah</th><th>Kondisi</th><th>Nilai</th><th>Aksi</th></tr></thead><tbody>${inv.length?inv.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.kode)}</td><td>${esc(x.nama)}<br><span class="small muted">${esc(x.merk||'')}</span></td><td>${esc(x.gedungNama||'')} / ${esc(x.ruanganNama||x.lokasi||'')}</td><td>${esc(x.kib||'Belum dipilih')}</td><td>${esc(x.jumlah)} ${esc(x.satuan)}</td><td>${cell(x.kondisi,'kondisi')}</td><td>${esc(rupiah(x.nilai))}</td><td><button class="btn smallbtn" onclick="v5OpenKibFormFromInventory('${x._id}')">Buka KIB</button></td></tr>`).join(''):`<tr><td colspan="9" class="empty">Belum ada inventaris.</td></tr>`}</tbody></table></div></div>
+    <div class="card" style="margin:14px 0"><h3>KIB Manual <span class="pill">${manual.length} data</span></h3><div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th><th>Nomor KIB</th><th>Nama</th><th>Kelompok</th><th>Lokasi</th><th>Nilai</th><th>Aksi</th></tr></thead><tbody>${manual.length?manual.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.kode||'—')}</td><td>${esc(x.nama||'')}</td><td>${esc(x.jenis||'')}</td><td>${esc(x.lokasi||'')}</td><td>${esc(rupiah(x.nilai))}</td><td><button class="btn smallbtn" onclick="v5OpenKibForm('${x._id}')">Edit</button> <button class="btn smallbtn danger" onclick="v5DeleteKib('${x._id}')">Hapus</button></td></tr>`).join(''):`<tr><td colspan="7" class="empty">Belum ada KIB manual.</td></tr>`}</tbody></table></div></div>`;
+  }
+  function v5OpenKibFormFromInventory(id){
+    const a=rows('inventaris').find(x=>x._id===id);if(!a)return;
+    const existing=rows('kib').find(x=>x.inventarisId===id);
+    if(existing)return v5OpenKibForm(existing._id);
+    v5OpenKibForm(null);
+    setTimeout(()=>{const el=document.getElementById('kibInventarisId');if(el){el.value=id;v5FillKibFromInventory(id)}},0);
+  }
+  function v5DeleteKib(id){if(!confirm('Hapus KIB manual ini?'))return;db.data.kib=rows('kib').filter(x=>x._id!==id);saveDB();render();}
+  window.v5OpenKibForm=v5OpenKibForm;window.v5OpenKibFormFromInventory=v5OpenKibFormFromInventory;window.v5FillKibFromInventory=v5FillKibFromInventory;window.v5DeleteKib=v5DeleteKib;
 
   // Dashboard follows the active inventory year.
   function v5Dashboard(){
