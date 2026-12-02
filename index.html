@@ -1660,5 +1660,86 @@ render();
   db.migration=db.migration||{};db.migration.v13BarangNonModal=true;saveDB();
 })();
 
+
+/* ================= SIPRAS V6 REVISI 14 — DASHBOARD SARANA & PRASARANA ================= */
+(function(){
+  const v14Condition = value => {
+    const x=String(value||'').toLowerCase();
+    if(!x) return 'Belum Dinilai';
+    if(x.includes('tidak ditemukan')||x.includes('hilang')) return 'Tidak Ditemukan';
+    if(x.includes('rusak berat')||x==='rusak') return 'Rusak Berat';
+    if(x.includes('rusak ringan')||x.includes('perlu perbaikan')) return 'Rusak Ringan';
+    if(x.includes('baik')||x.includes('sesuai')) return 'Baik';
+    return 'Belum Dinilai';
+  };
+  const v14Rank = {'Baik':0,'Belum Dinilai':1,'Rusak Ringan':2,'Rusak Berat':3,'Tidak Ditemukan':4};
+  const v14Worst = list => list.map(v14Condition).sort((a,b)=>(v14Rank[b]??1)-(v14Rank[a]??1))[0]||'Belum Dinilai';
+  function v14MonitoringFor(room){
+    return rows('monitoring').filter(m=>m.ruanganId===room._id || String(m.ruangan||'').trim().toLowerCase()===String(room.nama||'').trim().toLowerCase()).sort((a,b)=>String(b.tanggal||'').localeCompare(String(a.tanggal||'')))[0]||null;
+  }
+  function v14RoomCondition(room){
+    const m=v14MonitoringFor(room);
+    if(m){return v14Worst([m.atap,m.lantai,m.listrik,m.sanitasi,m.keamanan]);}
+    return v14Condition(room.kondisi);
+  }
+  function v14Infrastructure(){
+    const rooms=rows('ruangan').map(r=>({...r,_condition:v14RoomCondition(r)}));
+    const buildings=rows('gedung').map(g=>{
+      const rr=rooms.filter(r=>r.gedungId===g._id);
+      return {...g,_roomCount:rr.length,_condition:rr.length?v14Worst(rr.map(r=>r._condition)):'Belum Dinilai'};
+    });
+    return {rooms,buildings};
+  }
+  function v14Facilities(){
+    const assets=rows('inventaris').filter(a=>a.assetStatus!=='Dihapuskan').map(a=>({...a,_sourceLabel:'Inventaris Barang',_condition:v14Condition(a.kondisi)}));
+    const legacy=rows('barangruangan').map(a=>({...a,_sourceLabel:'Barang Lama per Ruangan',_condition:v14Condition(a.kondisi)}));
+    return assets.concat(legacy);
+  }
+  function v14ConditionCounts(items){
+    const out={'Baik':0,'Rusak Ringan':0,'Rusak Berat':0,'Tidak Ditemukan':0,'Belum Dinilai':0};
+    items.forEach(x=>out[x._condition]=(out[x._condition]||0)+1);
+    return out;
+  }
+  function v14Pill(c){const cls=c==='Baik'?'good':c==='Rusak Ringan'?'warn':c==='Rusak Berat'||c==='Tidak Ditemukan'?'bad':'';return `<span class="pill ${cls}">${esc(c)}</span>`}
+  function v14SummaryText(sarana,prasarana){
+    const sc=v14ConditionCounts(sarana),pc=v14ConditionCounts(prasarana.rooms);
+    const totalP=prasarana.buildings.length+prasarana.rooms.length;
+    const saranaText=sarana.length?`Sarana: ${sarana.length} data tercatat, terdiri dari ${sc['Baik']} kondisi baik, ${sc['Rusak Ringan']} rusak ringan, ${sc['Rusak Berat']} rusak berat, ${sc['Tidak Ditemukan']} tidak ditemukan, dan ${sc['Belum Dinilai']} belum dinilai.`:'Belum ada data sarana yang tercatat.';
+    const prasaranaText=totalP?`Prasarana: ${prasarana.buildings.length} gedung dan ${prasarana.rooms.length} ruangan tercatat. Kondisi ruangan: ${pc['Baik']} baik, ${pc['Rusak Ringan']} rusak ringan, ${pc['Rusak Berat']} rusak berat, ${pc['Tidak Ditemukan']} tidak ditemukan, dan ${pc['Belum Dinilai']} belum dinilai.`:'Belum ada data prasarana yang tercatat.';
+    const attention=sarana.filter(x=>['Rusak Ringan','Rusak Berat','Tidak Ditemukan'].includes(x._condition)).length+prasarana.rooms.filter(x=>['Rusak Ringan','Rusak Berat','Tidak Ditemukan'].includes(x._condition)).length;
+    const unassessed=sarana.filter(x=>x._condition==='Belum Dinilai').length+prasarana.rooms.filter(x=>x._condition==='Belum Dinilai').length;
+    return {saranaText,prasaranaText,attention,unassessed};
+  }
+  function v14Dashboard(){
+    const sarana=v14Facilities(),prasarana=v14Infrastructure(),sc=v14ConditionCounts(sarana),pc=v14ConditionCounts(prasarana.rooms),summary=v14SummaryText(sarana,prasarana);
+    const totalUnit=sarana.reduce((n,x)=>n+Number(x.jumlah||1),0);
+    const buildingRows=prasarana.buildings,roomRows=prasarana.rooms;
+    const condCards=(counts,total)=>`<div class="grid stats" style="grid-template-columns:repeat(auto-fit,minmax(125px,1fr));margin:10px 0 0">${stat('Baik',counts['Baik'],'✅')}${stat('Rusak Ringan',counts['Rusak Ringan'],'⚠️')}${stat('Rusak Berat',counts['Rusak Berat'],'🔧')}${stat('Belum Dinilai',counts['Belum Dinilai'],'◌')}</div>`;
+    const saranaTable=sarana.length?`<div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th><th>Kode</th><th>Nama Sarana</th><th>Lokasi</th><th>Jumlah</th><th>Kondisi</th></tr></thead><tbody>${sarana.map((a,i)=>`<tr><td>${i+1}</td><td>${esc(a.kode||'—')}</td><td>${esc(a.nama||a.barang||'Tanpa nama')}</td><td>${esc(a.ruanganNama||a.lokasi||a.ruangan||'—')}</td><td>${esc(a.jumlah??1)} ${esc(a.satuan||'')}</td><td>${v14Pill(a._condition)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">Belum ada data sarana. Silakan input melalui menu Inventaris Barang atau Pendataan Barang per Ruangan.</div>`;
+    const buildingTable=buildingRows.length?`<div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th><th>Gedung</th><th>Jumlah Ruangan</th><th>Kondisi Ringkasan</th></tr></thead><tbody>${buildingRows.map((g,i)=>`<tr><td>${i+1}</td><td>${esc(g.kode||'')} · ${esc(g.nama||'')}</td><td>${g._roomCount}</td><td>${v14Pill(g._condition)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">Belum ada data gedung.</div>`;
+    const roomTable=roomRows.length?`<div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th><th>Ruangan</th><th>Gedung</th><th>Kondisi</th><th>Dasar Penilaian</th></tr></thead><tbody>${roomRows.map((r,i)=>{const m=v14MonitoringFor(r);return `<tr><td>${i+1}</td><td>${esc(r.kode||'')} · ${esc(r.nama||'')}</td><td>${esc(prasarana.buildings.find(g=>g._id===r.gedungId)?.nama||r.gedungNama||'—')}</td><td>${v14Pill(r._condition)}</td><td>${m?'Monitoring terbaru '+esc(m.tanggal||''):'Data kondisi ruangan'}</td></tr>`}).join('')}</tbody></table></div>${false?'':''}`:`<div class="empty">Belum ada data ruangan.</div>`;
+    return `<div class="welcome"><div><h1>Dashboard Sarana dan Prasarana</h1><div class="muted">${esc(db.profile.school)} · Tahun inventaris aktif ${esc(db.years?.activeYear||db.profile.year||new Date().getFullYear())}. Ringkasan dihitung dari data yang telah diinput.</div></div><div class="quick"><button class="btn" onclick="navigate('inventaris')">＋ Input Sarana</button><button class="btn" onclick="navigate('gedung')">Kelola Prasarana</button><button class="btn primary" onclick="v14ExportDashboardReport()">⇩ Unduh Laporan Resmi Excel</button></div></div>
+    <div class="grid stats">${stat('Data Sarana',sarana.length,'📦')}${stat('Total Unit Sarana',totalUnit,'🔢')}${stat('Jumlah Gedung',prasarana.buildings.length,'🏫')}${stat('Jumlah Ruangan',prasarana.rooms.length,'🏢')}${stat('Perlu Perhatian',summary.attention,'⚠️')}${stat('Belum Dinilai',summary.unassessed,'◌')}</div>
+    <div class="grid two" style="margin-bottom:16px"><section class="card"><div class="modulehead"><h3>1. Ringkasan Sarana</h3><button class="btn smallbtn" onclick="navigate('inventaris')">Lihat Data</button></div><div class="small muted">Inventaris barang dan barang lama per ruangan, termasuk kondisi yang tercatat.</div>${condCards(sc,sarana.length)}${saranaTable}</section><section class="card"><div class="modulehead"><h3>2. Ringkasan Prasarana</h3><button class="btn smallbtn" onclick="navigate('gedung')">Lihat Gedung</button></div><div class="small muted">Gedung dan ruangan. Kondisi ruangan menggunakan data master atau hasil monitoring terbaru.</div>${condCards(pc,prasarana.rooms.length)}<div style="margin-top:14px"><b class="small">Rekap Gedung</b>${buildingTable}</div><div style="margin-top:14px"><b class="small">Rekap Ruangan</b>${roomTable}</div></section></div>
+    <section class="card"><div class="modulehead"><h3>3. Laporan Singkat Keadaan Sarana dan Prasarana</h3><button class="btn primary smallbtn" onclick="v14ExportDashboardReport()">⇩ Ekspor Excel Resmi</button></div><p>${esc(summary.saranaText)}</p><p>${esc(summary.prasaranaText)}</p><div class="notice ${summary.attention?'warnbox':'greenbox'}">${summary.attention?`Terdapat ${summary.attention} data sarana/ruangan dengan kondisi yang perlu perhatian. Disarankan melakukan pemeriksaan dan mencatat tindak lanjut pada menu Kondisi Barang, Laporan Kerusakan, atau Monitoring Ruangan.`:'Belum ada data kondisi rusak yang tercatat pada sarana dan ruangan. Pastikan pemeriksaan fisik dilakukan secara berkala.'} ${summary.unassessed?`${summary.unassessed} data sarana/ruangan belum memiliki penilaian kondisi.`:''}</div><div class="small muted">Catatan: laporan ini merupakan ringkasan otomatis berdasarkan data yang sudah dimasukkan ke SIPRAS. Gedung yang belum memiliki penilaian kondisi ditampilkan sebagai “Belum Dinilai”; kondisi gedung diringkas dari kondisi ruangannya, bukan hasil pemeriksaan struktur bangunan secara langsung.</div></section>`;
+  }
+  window.v14ExportDashboardReport=function(){
+    try{
+      const sarana=v14Facilities(),prasarana=v14Infrastructure(),sc=v14ConditionCounts(sarana),pc=v14ConditionCounts(prasarana.rooms),summary=v14SummaryText(sarana,prasarana),year=db.years?.activeYear||db.profile.year||new Date().getFullYear(),date=new Date().toLocaleDateString('id-ID');
+      const meta=[`Tahun Inventaris: ${year}`,`Tanggal Cetak: ${date}`,`Sumber: Data yang telah diinput pada aplikasi SIPRAS V6.`];
+      const summaryRows=[['Data sarana',sarana.length],['Total unit sarana',sarana.reduce((n,x)=>n+Number(x.jumlah||1),0)],['Sarana kondisi baik',sc['Baik']],['Sarana rusak ringan',sc['Rusak Ringan']],['Sarana rusak berat',sc['Rusak Berat']],['Sarana tidak ditemukan',sc['Tidak Ditemukan']],['Sarana belum dinilai',sc['Belum Dinilai']],['Jumlah gedung',prasarana.buildings.length],['Jumlah ruangan',prasarana.rooms.length],['Ruangan kondisi baik',pc['Baik']],['Ruangan rusak ringan',pc['Rusak Ringan']],['Ruangan rusak berat',pc['Rusak Berat']],['Ruangan belum dinilai',pc['Belum Dinilai']],['Perlu perhatian',summary.attention]];
+      const summarySheet=v6ReportRows('LAPORAN RINGKAS KEADAAN SARANA DAN PRASARANA SEKOLAH',`Tahun ${year} · Dicetak ${date}`,['Indikator','Jumlah / Uraian'],summaryRows,[summary.saranaText,summary.prasaranaText,'Catatan: kondisi gedung diringkas dari kondisi ruangan yang terhubung; bukan inspeksi struktur gedung.']);
+      const saranaSheet=v6ReportRows('DAFTAR SARANA SEKOLAH DAN KONDISINYA',`Tahun ${year} · Dicetak ${date}`,['No.','Sumber Data','Kode','Nama Barang','Kategori','Gedung','Ruangan / Lokasi','Jumlah','Satuan','Kondisi','Nilai Perolehan (Rp)','Keterangan'],sarana.map((a,i)=>[i+1,a._sourceLabel,a.kode||'',a.nama||a.barang||'',a.kategori||'',a.gedungNama||'',a.ruanganNama||a.lokasi||a.ruangan||'',Number(a.jumlah||1),a.satuan||'',a._condition,Number(a.nilai||0),a.catatan||a.keterangan||'']),[`Jumlah data sarana: ${sarana.length}`,`Total unit: ${sarana.reduce((n,x)=>n+Number(x.jumlah||1),0)}`]);
+      const prasaranaRows=[];
+      prasarana.buildings.forEach((g,i)=>prasaranaRows.push([prasaranaRows.length+1,'Gedung',g.kode||'',g.nama||'',g.lokasi||'',g._roomCount,g._condition,'Ringkasan dari kondisi ruangan yang terhubung']));
+      prasarana.rooms.forEach(r=>{const m=v14MonitoringFor(r);prasaranaRows.push([prasaranaRows.length+1,'Ruangan',r.kode||'',r.nama||'',prasarana.buildings.find(g=>g._id===r.gedungId)?.nama||r.gedungNama||'',1,r._condition,m?`Monitoring ${m.tanggal||''}: atap ${m.atap||'-'}, lantai/dinding ${m.lantai||'-'}, listrik ${m.listrik||'-'}, sanitasi ${m.sanitasi||'-'}, keamanan ${m.keamanan||'-'}`:'Berdasarkan kondisi pada master ruangan'])});
+      const prasaranaSheet=v6ReportRows('DAFTAR PRASARANA SEKOLAH DAN KONDISINYA',`Tahun ${year} · Dicetak ${date}`,['No.','Jenis','Kode','Nama Prasarana','Lokasi / Gedung','Jumlah Ruangan','Kondisi Ringkasan','Dasar Penilaian'],prasaranaRows,[`Jumlah gedung: ${prasarana.buildings.length}`,`Jumlah ruangan: ${prasarana.rooms.length}`]);
+      v6DownloadXlsx([{name:'Ringkasan',...summarySheet},{name:'Data Sarana',...saranaSheet},{name:'Data Prasarana',...prasaranaSheet}],`SIPRAS_LAPORAN_KEADAAN_SARPRAS_${year}_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }catch(e){console.error(e);alert('Gagal membuat laporan sarana dan prasarana: '+(e?.message||e));}
+  };
+  const v14BaseRender=render;
+  render=function(){v14BaseRender();if(current==='dashboard')document.getElementById('content').innerHTML=v14Dashboard()};
+})();
+
 </script>
 </body></html>
