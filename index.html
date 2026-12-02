@@ -286,6 +286,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     db.data.gedung.forEach(x=>x._id=x._id||uid());
     db.data.ruangan.forEach(x=>x._id=x._id||uid());
     db.data.peminjamanruang.forEach(x=>x._id=x._id||uid());
+    v5NormalizeKibRecords();
     db.schemaVersion=V5;
     saveDB();
   }
@@ -479,6 +480,24 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     saveDB();log((index===null?'Menambahkan ':'Memperbarui ')+modules[key].title);closeModal();render();
   }
 
+  const V5_CATEGORY_OPTIONS=['Peralatan dan Mesin','Mebel','Elektronik','Buku/Perpustakaan','Bangunan','Tanah','Peralatan Laboratorium','Lainnya'];
+  const V5_KIB_OPTIONS=['A - Tanah','B - Peralatan dan Mesin','C - Gedung dan Bangunan','D - Jalan, Irigasi dan Jaringan','E - Aset Tetap Lainnya','F - Konstruksi Dalam Pengerjaan'];
+  const V5_CATEGORY_KIB_MAP={
+    'Peralatan dan Mesin':'B - Peralatan dan Mesin',
+    'Mebel':'B - Peralatan dan Mesin',
+    'Elektronik':'B - Peralatan dan Mesin',
+    'Buku/Perpustakaan':'E - Aset Tetap Lainnya',
+    'Bangunan':'C - Gedung dan Bangunan',
+    'Tanah':'A - Tanah',
+    'Peralatan Laboratorium':'B - Peralatan dan Mesin'
+  };
+  function v5KibFromCategory(category){return V5_CATEGORY_KIB_MAP[category]||'B - Peralatan dan Mesin';}
+  function v5SyncLegacyKibFromCategory(category){const el=document.getElementById('legacyKib');if(el&&V5_CATEGORY_KIB_MAP[category])el.value=V5_CATEGORY_KIB_MAP[category];}
+  function v5NormalizeKibRecords(){
+    rows('inventaris').forEach(a=>{if(!a.kib)a.kib=v5KibFromCategory(a.kategori);});
+    rows('barangruangan').forEach(a=>{if(!a.kib)a.kib=v5KibFromCategory(a.kategori);});
+  }
+
   function v5OpenRoomLegacyItemForm(){
     const gid=document.getElementById('roomFilterG')?.value||'';
     const rid=document.getElementById('roomFilterR')?.value||'';
@@ -489,7 +508,8 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     const form=`<form id="legacyRoomItemForm" class="formgrid">
       <div class="field"><label>Kode / Nomor Barang Lama</label><input name="kode" placeholder="Contoh: LAMA-001"></div>
       <div class="field"><label>Nama Barang</label><input name="nama" required placeholder="Contoh: Meja Siswa Lama"></div>
-      <div class="field"><label>Kategori</label><select name="kategori"><option>Perabot</option><option>Elektronik</option><option>Peralatan</option><option>Buku/Perpustakaan</option><option>Olahraga</option><option>Lainnya</option></select></div>
+      <div class="field"><label>Kategori</label><select id="legacyKategori" name="kategori" onchange="v5SyncLegacyKibFromCategory(this.value)">${V5_CATEGORY_OPTIONS.map(x=>`<option>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Kelompok KIB</label><select id="legacyKib" name="kib">${V5_KIB_OPTIONS.map(x=>`<option>${x}</option>`).join('')}</select><small class="muted">KIB diisi otomatis berdasarkan kategori, tetapi dapat disesuaikan untuk aset khusus.</small></div>
       <div class="field"><label>Merek / Spesifikasi</label><input name="merk"></div>
       <div class="field"><label>Jumlah</label><input name="jumlah" type="number" min="0" value="1" required></div>
       <div class="field"><label>Satuan</label><input name="satuan" value="unit"></div>
@@ -544,12 +564,16 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     document.getElementById('modalTitle').textContent='Edit Barang Lama di Ruangan';
     document.getElementById('modalBody').innerHTML=`<form id="legacyRoomItemForm" class="formgrid">
       <div class="field"><label>Kode / Nomor Barang Lama</label><input name="kode" value="${esc(old.kode||'')}"></div><div class="field"><label>Nama Barang</label><input name="nama" value="${esc(old.nama||'')}" required></div>
-      <div class="field"><label>Kategori</label><input name="kategori" value="${esc(old.kategori||'')}" ></div><div class="field"><label>Merek / Spesifikasi</label><input name="merk" value="${esc(old.merk||'')}"></div>
+      <div class="field"><label>Kategori</label><select id="legacyKategori" name="kategori" onchange="v5SyncLegacyKibFromCategory(this.value)">${V5_CATEGORY_OPTIONS.map(x=>`<option ${old.kategori===x?'selected':''}>${x}</option>`).join('')}</select></div><div class="field"><label>Kelompok KIB</label><select id="legacyKib" name="kib">${V5_KIB_OPTIONS.map(x=>`<option ${old.kib===x?'selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Merek / Spesifikasi</label><input name="merk" value="${esc(old.merk||'')}"></div>
       <div class="field"><label>Jumlah</label><input name="jumlah" type="number" min="0" value="${esc(old.jumlah??0)}" required></div><div class="field"><label>Satuan</label><input name="satuan" value="${esc(old.satuan||'unit')}"></div>
       <div class="field"><label>Tahun</label><input name="tahun" type="number" min="1900" max="2100" value="${esc(old.tahun||'')}"></div><div class="field"><label>Kondisi</label><select name="kondisi">${['Baik','Rusak Ringan','Rusak Berat'].map(x=>`<option ${old.kondisi===x?'selected':''}>${x}</option>`).join('')}</select></div>
       <div class="field"><label>Nilai / Perkiraan Nilai (Rp)</label><input name="nilai" type="number" min="0" value="${esc(old.nilai||0)}"></div><div class="field"><label>Sumber</label><input name="sumber" value="${esc(old.sumber||'')}"></div>
       <div class="field full"><label>Lokasi</label><input value="${esc((g?.kode||old.gedungKode||'')+' · '+(g?.nama||old.gedungNama||''))} / ${esc((r?.kode||old.ruanganKode||'')+' · '+(r?.nama||old.ruanganNama||''))}" readonly></div>
       <div class="field full"><label>Keterangan</label><textarea name="catatan">${esc(old.catatan||'')}</textarea></div></form>`;
+    const legacyCategory=old.kategori||'Lainnya';
+    document.getElementById('legacyKategori').value=V5_CATEGORY_OPTIONS.includes(legacyCategory)?legacyCategory:'Lainnya';
+    if(!old.kib) v5SyncLegacyKibFromCategory(document.getElementById('legacyKategori').value);
     document.getElementById('modal').classList.add('show');document.getElementById('saveBtn').style.display='';
     document.getElementById('saveBtn').onclick=()=>{const f=document.getElementById('legacyRoomItemForm');if(!f.reportValidity())return;const o=Object.fromEntries(new FormData(f));Object.assign(old,o,{jumlah:Number(o.jumlah||0),nilai:Number(o.nilai||0)});db.data.barangruangan=a;saveDB();log('Memperbarui barang lama '+old.nama);closeModal();render();};
   }
@@ -848,54 +872,124 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
 
 
   // KIB is linked to the inventory master but also permits independent/manual entries.
+  function v5KibInventoryScope(mode='active',year=null){
+    const active=Number(db.years?.activeYear||db.profile?.year||new Date().getFullYear());
+    const selected=Number(year||active);
+    const records=[];
+    const push=(a,source,inventoryYear)=>{
+      if(!a||a.assetStatus==='Dihapuskan')return;
+      const y=Number(a.tahunInventaris||a.tahun||inventoryYear||active);
+      if(mode==='year'&&y!==selected)return;
+      records.push({...a,_source:source,_inventoryYear:y,assetId:a.assetId||a._id,kib:a.kib||v5KibFromCategory(a.kategori)});
+    };
+    if(mode==='all'||mode==='active'||mode==='year'){
+      if(mode==='all'){
+        const seen=new Set();
+        Object.keys(db.years?.years||{}).forEach(y=>(db.years.years[y]||[]).forEach(a=>{const id=a.assetId||a._id;if(!seen.has(id)){seen.add(id);push(a,'inventaris',Number(y));}}));
+        rows('inventaris').forEach(a=>{const id=a.assetId||a._id;if(!seen.has(id)){seen.add(id);push(a,'inventaris',active);}});
+      }else{
+        const src=mode==='year'&&selected!==active?(db.years?.years?.[selected]||[]):rows('inventaris');
+        src.forEach(a=>push(a,'inventaris',mode==='year'?selected:active));
+      }
+    }
+    // Barang lama di ruangan juga dimasukkan ke KIB, karena tetap merupakan aset yang sudah didata.
+    rows('barangruangan').forEach(a=>push(a,'barangruangan',a.tahun||active));
+    return records;
+  }
+
+  function v5KibRowsByType(records){
+    const out={};
+    V5_KIB_OPTIONS.forEach(k=>out[k]=records.filter(a=>a.kib===k));
+    return out;
+  }
+
   function v5OpenKibForm(id=null){
     const a=id?rows('kib').find(x=>x._id===id):{};
     const inv=rows('inventaris');
     document.getElementById('modalTitle').textContent=id?'Edit KIB':'Tambah KIB';
     document.getElementById('modalBody').innerHTML=`<form id="kibForm" class="formgrid">
-      <div class="field full"><label>Hubungkan dengan Inventaris</label><select id="kibInventarisId" name="inventarisId" onchange="v5FillKibFromInventory(this.value)"><option value="">— Input manual / tidak ditautkan —</option>${inv.map(x=>`<option value="${esc(x._id)}" ${a.inventarisId===x._id?'selected':''}>${esc(x.kode)} · ${esc(x.nama)} · ${esc(x.gedungNama||'')} / ${esc(x.ruanganNama||x.lokasi||'')}</option>`).join('')}</select><small class="muted">Jika inventaris dipilih, kolom di bawah otomatis diisi. Anda tetap dapat mengubahnya secara manual sebelum menyimpan.</small></div>
+      <div class="field full"><label>Hubungkan dengan Inventaris</label><select id="kibInventarisId" name="inventarisId" onchange="v5FillKibFromInventory(this.value)"><option value="">— Input manual / tidak ditautkan —</option>${inv.map(x=>`<option value="${esc(x._id)}" ${a.inventarisId===x._id?'selected':''}>${esc(x.kode)} · ${esc(x.nama)} · ${esc(x.gedungNama||'')} / ${esc(x.ruanganNama||x.lokasi||'')}</option>`).join('')}</select><small class="muted">Jika inventaris dipilih, data KIB diisi otomatis. Anda tetap dapat mengubahnya secara manual sebelum menyimpan.</small></div>
       <div class="field"><label>Nomor KIB / Register</label><input name="kode" value="${esc(a.kode||'')}"></div>
-      <div class="field"><label>Kelompok KIB</label><select name="jenis">${['A - Tanah','B - Peralatan dan Mesin','C - Gedung dan Bangunan','D - Jalan, Irigasi dan Jaringan','E - Aset Tetap Lainnya','F - Konstruksi Dalam Pengerjaan'].map(x=>`<option ${a.jenis===x?'selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Kategori</label><select id="kibKategori" name="kategori">${V5_CATEGORY_OPTIONS.map(x=>`<option ${a.kategori===x?'selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Kelompok KIB</label><select name="jenis">${V5_KIB_OPTIONS.map(x=>`<option ${a.jenis===x?'selected':''}>${x}</option>`).join('')}</select></div>
       <div class="field"><label>Nama Barang / Aset</label><input id="kibNama" name="nama" value="${esc(a.nama||'')}" required></div>
       <div class="field"><label>Lokasi</label><input id="kibLokasi" name="lokasi" value="${esc(a.lokasi||'')}"></div>
       <div class="field"><label>Tanggal Perolehan</label><input id="kibTanggal" name="tanggal" type="date" value="${esc(a.tanggal||'')}"></div>
       <div class="field"><label>Luas / Volume</label><input id="kibLuas" name="luas" value="${esc(a.luas||'')}"></div>
+      <div class="field"><label>Jumlah</label><input id="kibJumlah" name="jumlah" type="number" min="0" value="${esc(a.jumlah??'')}"></div>
+      <div class="field"><label>Satuan</label><input id="kibSatuan" name="satuan" value="${esc(a.satuan||'')}"></div>
       <div class="field"><label>Nilai Perolehan (Rp)</label><input id="kibNilai" name="nilai" type="number" min="0" value="${esc(a.nilai||0)}"></div>
       <div class="field"><label>Nomor Dokumen</label><input name="dokumen" value="${esc(a.dokumen||'')}"></div>
       <div class="field"><label>Kondisi</label><select id="kibKondisi" name="kondisi">${['Baik','Rusak Ringan','Rusak Berat'].map(x=>`<option ${a.kondisi===x?'selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Tahun Inventaris</label><input id="kibTahun" name="tahunInventaris" type="number" min="1900" max="2100" value="${esc(a.tahunInventaris||db.years.activeYear)}"></div>
       <div class="field full"><label>Keterangan</label><textarea name="catatan">${esc(a.catatan||'')}</textarea></div>
     </form>`;
     if(a.inventarisId)v5FillKibFromInventory(a.inventarisId,true);
     document.getElementById('modal').classList.add('show');document.getElementById('saveBtn').style.display='';
     document.getElementById('saveBtn').onclick=()=>{
       const f=document.getElementById('kibForm');if(!f.reportValidity())return;
-      const o=Object.fromEntries(new FormData(f));o._id=a._id||uid();o.nilai=Number(o.nilai||0);o.assetStatus='Aktif';
-      const arr=rows('kib'),idx=id?arr.findIndex(x=>x._id===id):-1;if(idx<0)arr.push(o);else arr[idx]=o;db.data.kib=arr;saveDB();log((id?'Memperbarui':'Menambahkan')+' KIB '+o.kode);closeModal();render();
+      const o=Object.fromEntries(new FormData(f));o._id=a._id||uid();o.nilai=Number(o.nilai||0);o.jumlah=Number(o.jumlah||0);o.assetStatus='Aktif';o.tahunInventaris=Number(o.tahunInventaris||db.years.activeYear);
+      if(o.inventarisId){
+        const linked=rows('inventaris').find(x=>x._id===o.inventarisId);
+        if(linked){o.assetId=linked.assetId||linked._id;o.kode=o.kode||linked.kode;o.kategori=o.kategori||linked.kategori;o.jenis=o.jenis||linked.kib;o.nama=o.nama||linked.nama;}
+      }
+      const arr=rows('kib'),idx=id?arr.findIndex(x=>x._id===id):-1;if(idx<0)arr.push(o);else arr[idx]=o;
+      db.data.kib=arr;saveDB();log((id?'Memperbarui':'Menambahkan')+' KIB '+o.kode);closeModal();render();
     };
   }
   function v5FillKibFromInventory(id,initial=false){
     const a=rows('inventaris').find(x=>x._id===id);if(!a)return;
     const set=(n,v)=>{const el=document.getElementById(n);if(el&&(!initial||!el.value))el.value=v??''};
-    set('kibNama',a.nama);set('kibLokasi',(a.gedungNama||'')+' / '+(a.ruanganNama||a.lokasi||''));set('kibTanggal',a.tanggal);set('kibNilai',a.nilai);set('kibKondisi',a.kondisi);
-    const form=document.getElementById('kibForm');if(form){const jenis=form.elements['jenis'];if(jenis&&a.kib)jenis.value=a.kib;const kode=form.elements['kode'];if(kode&&!kode.value)kode.value=a.kode;}
+    set('kibNama',a.nama);set('kibKategori',a.kategori);set('kibLokasi',(a.gedungNama||'')+' / '+(a.ruanganNama||a.lokasi||''));set('kibTanggal',a.tanggal);set('kibNilai',a.nilai);set('kibKondisi',a.kondisi);set('kibJumlah',a.jumlah);set('kibSatuan',a.satuan);set('kibTahun',a.tahunInventaris||db.years.activeYear);
+    const form=document.getElementById('kibForm');if(form){const jenis=form.elements['jenis'];if(jenis)jenis.value=a.kib||v5KibFromCategory(a.kategori);const kode=form.elements['kode'];if(kode&&!kode.value)kode.value=a.kode;}
   }
+
   function v5KibPage(){
-    const inv=rows('inventaris').filter(x=>x.assetStatus!=='Dihapuskan'),manual=rows('kib');
-    return `<div class="modulehead"><div><h1>Kartu Inventaris Barang (KIB)</h1><div class="muted">KIB otomatis mengambil data dari Inventaris Barang. Entri manual tetap tersedia untuk data KIB yang belum memiliki inventaris.</div></div><div class="quick"><button class="btn primary" onclick="v5OpenKibForm()">＋ Tambah KIB</button><button class="btn" onclick="window.print()">🖨 Cetak KIB</button></div></div>
-    <div class="toolbar"><div class="toolbar-left"><input class="search" id="tableSearch" placeholder="Cari kode, barang, ruangan..." oninput="filterTable()"></div><div class="toolbar-right"><button class="btn" onclick="exportCSV('inventaris')">⇩ Ekspor Inventaris</button><button class="btn" onclick="exportCSV('kib')">⇩ Ekspor KIB Manual</button></div></div>
-    <div class="notice greenbox">${inv.length} aset inventaris terhubung otomatis. Perubahan pada Inventaris Barang akan menjadi sumber data KIB. Entri manual ditampilkan terpisah.</div>
-    <div class="card" style="margin:14px 0"><h3>KIB Terhubung Inventaris <span class="pill good">Otomatis</span></h3><div class="tablewrap"><table class="data-table" id="dataTable"><thead><tr><th>No.</th><th>Kode</th><th>Nama/Spesifikasi</th><th>Gedung/Ruangan</th><th>Kelompok</th><th>Jumlah</th><th>Kondisi</th><th>Nilai</th><th>Aksi</th></tr></thead><tbody>${inv.length?inv.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.kode)}</td><td>${esc(x.nama)}<br><span class="small muted">${esc(x.merk||'')}</span></td><td>${esc(x.gedungNama||'')} / ${esc(x.ruanganNama||x.lokasi||'')}</td><td>${esc(x.kib||'Belum dipilih')}</td><td>${esc(x.jumlah)} ${esc(x.satuan)}</td><td>${cell(x.kondisi,'kondisi')}</td><td>${esc(rupiah(x.nilai))}</td><td><button class="btn smallbtn" onclick="v5OpenKibFormFromInventory('${x._id}')">Buka KIB</button></td></tr>`).join(''):`<tr><td colspan="9" class="empty">Belum ada inventaris.</td></tr>`}</tbody></table></div></div>
-    <div class="card" style="margin:14px 0"><h3>KIB Manual <span class="pill">${manual.length} data</span></h3><div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th><th>Nomor KIB</th><th>Nama</th><th>Kelompok</th><th>Lokasi</th><th>Nilai</th><th>Aksi</th></tr></thead><tbody>${manual.length?manual.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.kode||'—')}</td><td>${esc(x.nama||'')}</td><td>${esc(x.jenis||'')}</td><td>${esc(x.lokasi||'')}</td><td>${esc(rupiah(x.nilai))}</td><td><button class="btn smallbtn" onclick="v5OpenKibForm('${x._id}')">Edit</button> <button class="btn smallbtn danger" onclick="v5DeleteKib('${x._id}')">Hapus</button></td></tr>`).join(''):`<tr><td colspan="7" class="empty">Belum ada KIB manual.</td></tr>`}</tbody></table></div></div>`;
+    const years=Object.keys(db.years?.years||{}).map(Number).sort((a,b)=>b-a);
+    const mode=window.v5KibFilterMode||'active';
+    const selectedYear=Number(window.v5KibFilterYear||db.years.activeYear);
+    const inv=v5KibInventoryScope(mode,selectedYear);
+    const groups=v5KibRowsByType(inv);
+    const manual=rows('kib').filter(x=>mode==='all'||Number(x.tahunInventaris||db.years.activeYear)===selectedYear);
+    const sourceLabel=mode==='all'?'Semua tahun':`Tahun ${selectedYear}`;
+    const kibCard=(jenis,label,desc)=>{const rowsK=groups[jenis]||[];return `<div class="card" style="margin:14px 0"><h3>${esc(label)} <span class="pill good">${rowsK.length} aset</span></h3><p class="small muted">${esc(desc)}</p><div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th><th>Tahun</th><th>Kode</th><th>Nama/Spesifikasi</th><th>Kategori</th><th>Gedung/Ruangan</th><th>Jumlah</th><th>Kondisi</th><th>Nilai</th><th>Sumber</th></tr></thead><tbody>${rowsK.length?rowsK.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x._inventoryYear||'—')}</td><td>${esc(x.kode||'—')}</td><td>${esc(x.nama||'')}<br><span class="small muted">${esc(x.merk||'')}</span></td><td>${esc(x.kategori||'—')}</td><td>${esc(x.gedungNama||'')} / ${esc(x.ruanganNama||x.lokasi||'')}</td><td>${esc(x.jumlah||0)} ${esc(x.satuan||'')}</td><td>${cell(x.kondisi,'kondisi')}</td><td>${esc(rupiah(x.nilai||0))}</td><td>${x._source==='barangruangan'?'Barang Lama':'Inventaris'}</td></tr>`).join(''):`<tr><td colspan="10" class="empty">Belum ada aset pada ${esc(label)} untuk filter ${esc(sourceLabel)}.</td></tr>`}</tbody></table></div></div>`};
+    return `<div class="modulehead"><div><h1>Kartu Inventaris Barang (KIB)</h1><div class="muted">KIB A sampai F. Barang dari Inventaris Barang dan Barang Lama per Ruangan diklasifikasikan berdasarkan jenis aset.</div></div><div class="quick"><button class="btn primary" onclick="v5OpenKibForm()">＋ Tambah KIB</button><button class="btn" onclick="window.print()">🖨 Cetak KIB</button></div></div>
+    <div class="card" style="margin:14px 0"><div class="formgrid"><div class="field"><label>Tampilan KIB</label><select id="v5KibFilterMode" onchange="v5SetKibFilter(this.value)"><option value="active" ${mode==='active'?'selected':''}>Tahun berjalan (${db.years.activeYear})</option><option value="year" ${mode==='year'?'selected':''}>Tahun tertentu</option><option value="all" ${mode==='all'?'selected':''}>Semua barang / semua tahun</option></select></div><div class="field" id="v5KibYearField" style="${mode==='year'?'':'display:none'}"><label>Pilih Tahun</label><select id="v5KibFilterYear" onchange="v5SetKibFilter('year',this.value)">${years.map(y=>`<option value="${y}" ${y===selectedYear?'selected':''}>${y}</option>`).join('')}</select></div></div></div>
+    <div class="notice greenbox">${inv.length} aset ditampilkan · ${esc(sourceLabel)}. KIB ditentukan dari jenis aset; kategori Lainnya tetap dapat diarahkan secara manual.</div>
+    ${kibCard('A - Tanah','KIB A — Tanah','Tanah dan aset tanah yang telah didata.')}
+    ${kibCard('B - Peralatan dan Mesin','KIB B — Peralatan dan Mesin','Peralatan, mesin, elektronik, mebel, dan peralatan laboratorium.')}
+    ${kibCard('C - Gedung dan Bangunan','KIB C — Gedung dan Bangunan','Gedung dan bangunan milik sekolah yang tercatat sebagai aset.')}
+    ${kibCard('D - Jalan, Irigasi dan Jaringan','KIB D — Jalan, Irigasi dan Jaringan','Jalan, irigasi, jaringan, dan prasarana sejenis.')}
+    ${kibCard('E - Aset Tetap Lainnya','KIB E — Aset Tetap Lainnya','Buku/perpustakaan dan aset tetap lainnya.')}
+    ${kibCard('F - Konstruksi Dalam Pengerjaan','KIB F — Konstruksi Dalam Pengerjaan','Pekerjaan pembangunan/pengadaan aset yang masih dalam proses pengerjaan.')}
+    <div class="card" style="margin:14px 0"><h3>KIB Manual <span class="pill">${manual.length} data</span></h3><div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th><th>Tahun</th><th>Nomor KIB</th><th>Nama</th><th>Kategori</th><th>Kelompok</th><th>Lokasi</th><th>Nilai</th><th>Aksi</th></tr></thead><tbody>${manual.length?manual.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.tahunInventaris||'—')}</td><td>${esc(x.kode||'—')}</td><td>${esc(x.nama||'')}</td><td>${esc(x.kategori||'—')}</td><td>${esc(x.jenis||'')}</td><td>${esc(x.lokasi||'')}</td><td>${esc(rupiah(x.nilai))}</td><td><button class="btn smallbtn" onclick="v5OpenKibForm('${x._id}')">Edit</button> <button class="btn smallbtn danger" onclick="v5DeleteKib('${x._id}')">Hapus</button></td></tr>`).join(''):`<tr><td colspan="9" class="empty">Belum ada KIB manual pada filter ini.</td></tr>`}</tbody></table></div></div>`;
   }
+  function v5SetKibFilter(mode,year=null){
+    window.v5KibFilterMode=mode||'active';
+    window.v5KibFilterYear=Number(year||db.years.activeYear);
+    render();
+  }
+
   function v5OpenKibFormFromInventory(id){
-    const a=rows('inventaris').find(x=>x._id===id);if(!a)return;
-    const existing=rows('kib').find(x=>x.inventarisId===id);
+    const currentAsset=rows('inventaris').find(x=>x._id===id||x.assetId===id);
+    const scopeAsset=v5KibInventoryScope(window.v5KibFilterMode||'active',window.v5KibFilterYear).find(x=>(x._id===id||x.assetId===id));
+    const a=currentAsset||scopeAsset;
+    if(!a)return;
+    const existing=rows('kib').find(x=>(x.inventarisId===id||x.assetId===(a.assetId||a._id)) && Number(x.tahunInventaris||db.years.activeYear)===Number(a._inventoryYear||db.years.activeYear));
     if(existing)return v5OpenKibForm(existing._id);
     v5OpenKibForm(null);
-    setTimeout(()=>{const el=document.getElementById('kibInventarisId');if(el){el.value=id;v5FillKibFromInventory(id)}},0);
+    setTimeout(()=>{
+      const el=document.getElementById('kibInventarisId');
+      if(currentAsset&&el){el.value=currentAsset._id;v5FillKibFromInventory(currentAsset._id);}
+      else{
+        const set=(n,v)=>{const e=document.getElementById(n);if(e)e.value=v??''};
+        set('kibNama',a.nama);set('kibKategori',a.kategori);set('kibLokasi',(a.gedungNama||'')+' / '+(a.ruanganNama||a.lokasi||''));set('kibTanggal',a.tanggal);set('kibNilai',a.nilai);set('kibKondisi',a.kondisi);set('kibJumlah',a.jumlah);set('kibSatuan',a.satuan);set('kibTahun',a._inventoryYear||db.years.activeYear);
+        const form=document.getElementById('kibForm');if(form){form.elements['kode'].value=a.kode||'';form.elements['jenis'].value=a.kib||'';form.elements['inventarisId'].value='';}
+      }
+    },0);
   }
   function v5DeleteKib(id){if(!confirm('Hapus KIB manual ini?'))return;db.data.kib=rows('kib').filter(x=>x._id!==id);saveDB();render();}
-  window.v5OpenKibForm=v5OpenKibForm;window.v5OpenKibFormFromInventory=v5OpenKibFormFromInventory;window.v5FillKibFromInventory=v5FillKibFromInventory;window.v5DeleteKib=v5DeleteKib;
+  window.v5OpenKibForm=v5OpenKibForm;window.v5OpenKibFormFromInventory=v5OpenKibFormFromInventory;window.v5FillKibFromInventory=v5FillKibFromInventory;window.v5DeleteKib=v5DeleteKib;window.v5SetKibFilter=v5SetKibFilter;
 
   // Dashboard follows the active inventory year.
   function v5Dashboard(){
@@ -924,6 +1018,8 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
   // Run relational migration before final V5 initialization.
   migrateV4Locations();
   ensureV5();
+  v5NormalizeKibRecords();
+  saveDB();
   db.migration=db.migration||{};db.migration.v5YearInitialized=true;
   const v4Key=STORE;
   db.migration={from:'V4',to:'V5',sourceStore:v4Key,migratedAt:db.migration?.migratedAt||new Date().toISOString()};
