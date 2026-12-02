@@ -1278,5 +1278,272 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
 migrateRecords();
 render();
 
+
+/* ================= SIPRAS V6 REVISI 12 — LINTAS TAHUN =================
+   Penambahan bersifat kompatibel dengan struktur data revisi 11.
+   Gedung/ruangan tetap menjadi master permanen; tahun perolehan aset
+   disimpan terpisah dari tahun aktif aplikasi.
+====================================================================== */
+(function(){
+  const V12_KIB_OPTIONS=[
+    'A - Tanah','B - Peralatan dan Mesin','C - Gedung dan Bangunan',
+    'D - Jalan, Irigasi dan Jaringan','E - Aset Tetap Lainnya','F - Konstruksi Dalam Pengerjaan'
+  ];
+  const V12_CATEGORY_OPTIONS=['Peralatan dan Mesin','Mebel','Elektronik','Buku/Perpustakaan','Bangunan','Tanah','Peralatan Laboratorium','Lainnya'];
+  const V12_CATEGORY_KIB={
+    'Tanah':'A - Tanah','Bangunan':'C - Gedung dan Bangunan',
+    'Buku/Perpustakaan':'E - Aset Tetap Lainnya',
+    'Peralatan dan Mesin':'B - Peralatan dan Mesin','Mebel':'B - Peralatan dan Mesin',
+    'Elektronik':'B - Peralatan dan Mesin','Peralatan Laboratorium':'B - Peralatan dan Mesin',
+    'Lainnya':'B - Peralatan dan Mesin'
+  };
+  const v12YearFromDate=value=>{const m=String(value||'').match(/^(\d{4})/);return m?Number(m[1]):0};
+  const v12AcquisitionYear=(a,fallback)=>Number(a?.tahunPerolehan||a?.tahunInventaris||a?.tahun||v12YearFromDate(a?.tanggalPerolehan)||v12YearFromDate(a?.tanggal)||fallback||db.years?.activeYear||new Date().getFullYear());
+  const v12AllAssetCopies=()=>{
+    const out=[];
+    Object.keys(db.years?.years||{}).sort((a,b)=>Number(a)-Number(b)).forEach(y=>{
+      (db.years.years[y]||[]).forEach(a=>out.push({a,year:Number(y)}));
+    });
+    rows('inventaris').forEach(a=>out.push({a,year:Number(db.years?.activeYear||db.profile?.year||new Date().getFullYear())}));
+    return out;
+  };
+
+  // Backfill acquisition year once, using existing date/year data before snapshot year.
+  function v12MigrateAcquisitionYears(){
+    db.years=db.years||{activeYear:Number(db.profile?.year||new Date().getFullYear()),years:{}};
+    db.years.years=db.years.years||{};
+    const firstYearById=new Map();
+    Object.keys(db.years.years).map(Number).sort((a,b)=>a-b).forEach(y=>{
+      (db.years.years[y]||[]).forEach(a=>{
+        const id=a.assetId||a._id;
+        if(id&&!firstYearById.has(id))firstYearById.set(id,y);
+      });
+    });
+    const stamp=(a,snapshotYear)=>{
+      if(!a)return;
+      a._id=a._id||uid();a.assetId=a.assetId||a._id;
+      const inferred=Number(a.tahunPerolehan||a.tahunInventaris||v12YearFromDate(a.tanggalPerolehan)||v12YearFromDate(a.tanggal)||firstYearById.get(a.assetId)||snapshotYear||db.years.activeYear);
+      a.tahunPerolehan=inferred;
+      a.tahunInventaris=inferred;
+      if(!a.kib)a.kib=V12_CATEGORY_KIB[a.kategori]||'B - Peralatan dan Mesin';
+    };
+    Object.keys(db.years.years).forEach(y=>(db.years.years[y]||[]).forEach(a=>stamp(a,Number(y))));
+    rows('inventaris').forEach(a=>stamp(a,db.years.activeYear));
+    rows('barangruangan').forEach(a=>{if(!a.tahun)a.tahun=v12YearFromDate(a.tanggal)||db.years.activeYear;});
+    db.migration=db.migration||{};
+    db.migration.v12AcquisitionYear=true;
+    saveDB();
+  }
+  v12MigrateAcquisitionYears();
+
+  // Add acquisition-year column to the inventory table/export metadata.
+  if(!modules.inventaris.fields.some(f=>f[0]==='tahunPerolehan')){
+    const pos=modules.inventaris.fields.findIndex(f=>f[0]==='tanggal');
+    modules.inventaris.fields.splice(pos<0?modules.inventaris.fields.length:pos+1,0,['tahunPerolehan','Tahun Perolehan','number']);
+  }
+  // Procurement fields retain all original V6 fields and add asset-creation metadata.
+  const procurementExtra=[
+    ['tanggalPerolehan','Tanggal Pengadaan / Perolehan','date'],
+    ['tahunPerolehan','Tahun Perolehan','number'],
+    ['kategori','Kategori Aset','select',V12_CATEGORY_OPTIONS],
+    ['kib','Kelompok KIB','select',V12_KIB_OPTIONS],
+    ['gedungNama','Gedung','text'],['ruanganNama','Ruangan','text']
+  ];
+  procurementExtra.forEach(f=>{if(!modules.pengadaan.fields.some(x=>x[0]===f[0]))modules.pengadaan.fields.push(f);});
+
+  const v12BaseOpenForm=openForm;
+  function v12OpenInventoryForm(index){
+    const result=v12BaseOpenForm('inventaris',index);
+    const form=document.getElementById('recordForm');
+    if(!form||form.elements.tahunPerolehan)return result;
+    const asset=index===undefined||index===null?{}:(rows('inventaris')[index]||{});
+    const inferred=v12AcquisitionYear(asset,db.years.activeYear);
+    const dateField=form.elements.tanggal;
+    const holder=dateField?.closest('.field');
+    const html=`<div class="field"><label>Tahun Perolehan</label><input name="tahunPerolehan" type="number" min="1900" max="2100" value="${inferred}" required><input type="hidden" name="tahunInventaris" value="${inferred}"><small class="muted">Tahun ini menjadi dasar pengelompokan KIB dan tidak berubah saat tahun aktif aplikasi berganti.</small></div>`;
+    if(holder)holder.insertAdjacentHTML('afterend',html);else form.insertAdjacentHTML('beforeend',html);
+    const yearInput=form.elements.tahunPerolehan;
+    yearInput.addEventListener('input',()=>{form.elements.tahunInventaris.value=yearInput.value;});
+    if(dateField)dateField.addEventListener('change',()=>{if(!yearInput.dataset.userChanged){const y=v12YearFromDate(dateField.value);if(y){yearInput.value=y;form.elements.tahunInventaris.value=y;}}});
+    yearInput.addEventListener('change',()=>{yearInput.dataset.userChanged='1';form.elements.tahunInventaris.value=yearInput.value;});
+    return result;
+  }
+
+  function v12RoomOptions(gedungId,selected=''){
+    return rows('ruangan').filter(r=>!gedungId||r.gedungId===gedungId).map(r=>`<option value="${esc(r._id)}" ${selected===r._id?'selected':''}>${esc(r.kode||'')} · ${esc(r.nama||'')}</option>`).join('');
+  }
+  window.v12FilterProcurementRooms=function(gedungId,selected=''){
+    const el=document.getElementById('v12ProcRoom');if(!el)return;
+    el.innerHTML='<option value="">Pilih ruangan...</option>'+v12RoomOptions(gedungId,selected);
+  };
+  function v12OpenProcurementForm(index=null){
+    const r=index===null?{}:(rows('pengadaan')[index]||{});
+    editing={key:'pengadaan',index};
+    const year=Number(r.tahunPerolehan||v12YearFromDate(r.tanggalPerolehan)||v12YearFromDate(r.tanggal)||db.years.activeYear);
+    const existingAsset=r.assetId? v12FindAsset(r.assetId):null;
+    document.getElementById('modalTitle').textContent=(index===null?'Tambah ':'Edit ')+'Pengadaan Barang';
+    document.getElementById('modalBody').innerHTML=`<form id="v12ProcurementForm" class="formgrid">
+      <div class="field"><label>Tanggal Usulan</label><input name="tanggal" type="date" value="${esc(r.tanggal||'')}"></div>
+      <div class="field"><label>Pengusul</label><input name="pengusul" value="${esc(r.pengusul||'')}"></div>
+      <div class="field full"><label>Nama Barang / Pekerjaan</label><input name="barang" value="${esc(r.barang||'')}" required></div>
+      <div class="field full"><label>Spesifikasi</label><textarea name="spesifikasi">${esc(r.spesifikasi||'')}</textarea></div>
+      <div class="field"><label>Volume</label><input name="jumlah" type="number" min="1" value="${esc(r.jumlah??1)}" required></div>
+      <div class="field"><label>Satuan</label><input name="satuan" value="${esc(r.satuan||'unit')}"></div>
+      <div class="field"><label>Harga Satuan (Rp)</label><input name="harga" type="number" min="0" value="${esc(r.harga||0)}"></div>
+      <div class="field"><label>Total Pengadaan (Rp)</label><input name="total" type="number" min="0" value="${esc(r.total||0)}"></div>
+      <div class="field"><label>Sumber Dana</label><input name="sumber" value="${esc(r.sumber||'')}"></div>
+      <div class="field"><label>Status</label><select name="status">${['Diusulkan','Disetujui','Proses','Selesai','Ditolak'].map(x=>`<option ${r.status===x?'selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Tanggal Pengadaan / Perolehan</label><input name="tanggalPerolehan" type="date" value="${esc(r.tanggalPerolehan||r.tanggal||'')}"></div>
+      <div class="field"><label>Tahun Perolehan</label><input name="tahunPerolehan" type="number" min="1900" max="2100" value="${year}" required></div>
+      <div class="field"><label>Kategori Aset</label><select name="kategori">${V12_CATEGORY_OPTIONS.map(x=>`<option ${r.kategori===x?'selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Kelompok KIB</label><select name="kib">${V12_KIB_OPTIONS.map(x=>`<option ${(r.kib||V12_CATEGORY_KIB[r.kategori]||'B - Peralatan dan Mesin')===x?'selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Gedung</label><select id="v12ProcBuilding" name="gedungId" onchange="v12FilterProcurementRooms(this.value)"><option value="">Pilih gedung...</option>${rows('gedung').map(g=>`<option value="${esc(g._id)}" ${r.gedungId===g._id?'selected':''}>${esc(g.kode||'')} · ${esc(g.nama||'')}</option>`).join('')}</select></div>
+      <div class="field"><label>Ruangan</label><select id="v12ProcRoom" name="ruanganId"><option value="">Pilih ruangan...</option>${v12RoomOptions(r.gedungId||'',r.ruanganId||'')}</select></div>
+      <div class="field full"><label>Keterangan</label><textarea name="catatan">${esc(r.catatan||'')}</textarea></div>
+      <div class="field full"><label>Tautan Dokumentasi Google Drive</label><input name="driveUrl" type="url" value="${esc(r.driveUrl||'')}" placeholder="https://drive.google.com/..."></div>
+      <div class="field full"><small class="muted">Jika status diubah menjadi Selesai, SIPRAS akan membuat atau memperbarui satu data Inventaris. Gedung dan ruangan wajib dipilih agar aset baru langsung memiliki lokasi. ${existingAsset?'Aset sudah terhubung; perubahan lokasi selanjutnya dilakukan melalui Mutasi Barang.':''}</small></div>
+    </form>`;
+    document.getElementById('saveBtn').style.display='';
+    document.getElementById('modal').classList.add('show');
+    document.getElementById('saveBtn').onclick=v12SaveProcurement;
+  }
+  function v12FindAsset(id){
+    if(!id)return null;
+    const currentAsset=rows('inventaris').find(a=>a._id===id||a.assetId===id);if(currentAsset)return currentAsset;
+    for(const y of Object.keys(db.years?.years||{}).sort((a,b)=>Number(b)-Number(a))){const found=(db.years.years[y]||[]).find(a=>a._id===id||a.assetId===id);if(found)return found;}
+    return null;
+  }
+  function v12NextCode(year){
+    const prefix=db.settings.codePrefix||'SMPN2';const used=new Set(v12AllAssetCopies().map(x=>x.a.kode));
+    let n=1,code='';do{code=prefix+'-'+year+'-'+String(n++).padStart(4,'0');}while(used.has(code));return code;
+  }
+  function v12SaveProcurement(){
+    const form=document.getElementById('v12ProcurementForm');if(!form||!form.reportValidity())return;
+    const o=Object.fromEntries(new FormData(form).entries());
+    o.jumlah=Number(o.jumlah||0);o.harga=Number(o.harga||0);o.total=Number(o.total||o.jumlah*o.harga);o.tahunPerolehan=Number(o.tahunPerolehan||v12YearFromDate(o.tanggalPerolehan)||db.years.activeYear);
+    if(o.tahunPerolehan<1900||o.tahunPerolehan>2100){alert('Tahun perolehan tidak valid.');return;}
+    const room=rows('ruangan').find(x=>x._id===o.ruanganId);const building=rows('gedung').find(x=>x._id===o.gedungId);
+    o.gedungNama=building?.nama||'';o.ruanganNama=room?.nama||'';
+    if(o.status==='Selesai'&&(!building||!room||room.gedungId!==building._id)){alert('Untuk menyelesaikan pengadaan dan membuat Inventaris, pilih Gedung dan Ruangan yang valid terlebih dahulu.');return;}
+    const arr=rows('pengadaan'),old=editing.index===null?null:arr[editing.index];
+    o._id=old?old._id:uid();o.assetId=old?.assetId||'';
+    if(o.status==='Selesai'){
+      let asset=o.assetId?v12FindAsset(o.assetId):null;
+      const isNew=!asset;
+      if(isNew){asset={_id:uid(),assetId:'',kode:v12NextCode(o.tahunPerolehan)};asset.assetId=asset._id;}
+      const newData={
+        nama:o.barang,kategori:o.kategori||'Peralatan dan Mesin',kib:o.kib||V12_CATEGORY_KIB[o.kategori]||'B - Peralatan dan Mesin',
+        merk:o.spesifikasi||'',jumlah:o.jumlah,satuan:o.satuan||'unit',tanggal:o.tanggalPerolehan||o.tanggal||'',
+        tanggalPerolehan:o.tanggalPerolehan||o.tanggal||'',tahunPerolehan:o.tahunPerolehan,tahunInventaris:o.tahunPerolehan,
+        nilai:o.total||o.jumlah*o.harga,sumber:o.sumber||'',kondisi:'Baik',assetStatus:'Aktif',asalPengadaanId:o._id,
+        driveUrl:o.driveUrl||'',catatan:o.catatan||''
+      };
+      if(isNew){
+        Object.assign(asset,newData,{gedungId:building._id,gedungNama:building.nama,gedungKode:building.kode,ruanganId:room._id,ruanganNama:room.nama,ruanganKode:room.kode,lokasi:(room.kode||'')+' · '+(room.nama||'')});
+        // Keep the new asset in every existing year snapshot from its acquisition year onward.
+        const years=Object.keys(db.years.years).map(Number).filter(y=>y>=o.tahunPerolehan);
+        if(!years.includes(o.tahunPerolehan))years.push(o.tahunPerolehan);
+        years.forEach(y=>{db.years.years[y]=Array.isArray(db.years.years[y])?db.years.years[y]:[];if(!db.years.years[y].some(a=>(a.assetId||a._id)===asset.assetId))db.years.years[y].push(JSON.parse(JSON.stringify(asset)));});
+        if(Number(db.years.activeYear)>=o.tahunPerolehan&&!rows('inventaris').some(a=>(a.assetId||a._id)===asset.assetId))rows('inventaris').push(JSON.parse(JSON.stringify(asset)));
+      }else{
+        // Update acquisition details in all copies without overwriting a later room mutation.
+        const apply=a=>{Object.assign(a,newData);a.assetId=a.assetId||a._id;};
+        Object.keys(db.years.years).forEach(y=>(db.years.years[y]||[]).forEach(a=>{if((a.assetId||a._id)===asset.assetId)apply(a);}));
+        rows('inventaris').forEach(a=>{if((a.assetId||a._id)===asset.assetId)apply(a);});
+      }
+      o.assetId=asset.assetId;
+    }
+    if(editing.index===null)arr.push(o);else arr[editing.index]=o;
+    db.data.pengadaan=arr;
+    if(!saveDB())return;
+    log((editing.index===null?'Menambahkan':'Memperbarui')+' pengadaan '+o.barang+(o.status==='Selesai'?' dan sinkron ke Inventaris':''));
+    closeModal();render();
+    if(o.status==='Selesai')alert('Pengadaan selesai. Data barang sudah dibuat/ditautkan ke Inventaris dengan tahun perolehan '+o.tahunPerolehan+'.');
+  }
+
+  // Use the enhanced form for all entry points while leaving existing forms intact.
+  openForm=function(key,index=null){
+    if(key==='pengadaan')return v12OpenProcurementForm(index);
+    const result=key==='inventaris'?v12OpenInventoryForm(index):v12BaseOpenForm(key,index);
+    return result;
+  };
+  window.openForm=openForm;
+  window.v5OpenInventoryForm=function(index=null){return v12OpenInventoryForm(index);};
+
+  // One row per asset, chosen from its newest available year snapshot.
+  function v12KibInventoryScope(mode='active',year=null){
+    const active=Number(db.years?.activeYear||db.profile?.year||new Date().getFullYear());
+    const selected=Number(year||active);const latest=new Map();
+    Object.keys(db.years?.years||{}).map(Number).sort((a,b)=>a-b).forEach(y=>{
+      (db.years.years[y]||[]).forEach(a=>{
+        if(!a)return;const id=a.assetId||a._id||('snapshot-'+y+'-'+a.kode+'-'+a.nama);
+        const old=latest.get(id);if(!old||y>=old._snapshotYear)latest.set(id,{...a,_snapshotYear:y});
+      });
+    });
+    rows('inventaris').forEach(a=>{
+      const id=a.assetId||a._id;if(!id)return;const old=latest.get(id);
+      if(!old||active>=old._snapshotYear)latest.set(id,{...a,_snapshotYear:active});
+    });
+    const records=[];
+    latest.forEach(a=>{
+      if(a.assetStatus==='Dihapuskan')return;
+      const y=v12AcquisitionYear(a,a._snapshotYear||active);
+      if(mode==='active'&&y!==active)return;
+      if(mode==='year'&&y!==selected)return;
+      records.push({...a,_source:'inventaris',_inventoryYear:y,assetId:a.assetId||a._id,kib:a.kib||V12_CATEGORY_KIB[a.kategori]||'B - Peralatan dan Mesin'});
+    });
+    rows('barangruangan').forEach(a=>{
+      const y=Number(a.tahun||v12YearFromDate(a.tanggal)||active);
+      if(mode==='active'&&y!==active)return;if(mode==='year'&&y!==selected)return;
+      records.push({...a,_source:'barangruangan',_inventoryYear:y,assetId:a.assetId||a._id,kib:a.kib||V12_CATEGORY_KIB[a.kategori]||'B - Peralatan dan Mesin'});
+    });
+    return records;
+  }
+  function v12KibPage(){
+    const mode=window.v5KibFilterMode||'active';
+    const all=v12KibInventoryScope('all');
+    const years=[...new Set([...Object.keys(db.years?.years||{}).map(Number),...all.map(a=>Number(a._inventoryYear))])].filter(Boolean).sort((a,b)=>b-a);
+    const selected=Number(window.v5KibFilterYear||db.years.activeYear);
+    const records=v12KibInventoryScope(mode,selected);
+    const groups={};V12_KIB_OPTIONS.forEach(k=>groups[k]=records.filter(a=>a.kib===k));
+    const label=mode==='all'?'Semua tahun':mode==='active'?`Tahun perolehan ${db.years.activeYear}`:`Tahun perolehan ${selected}`;
+    const card=(k,title,desc)=>{const arr=groups[k]||[];return `<div class="card" style="margin:14px 0"><div class="modulehead"><div><h3>${title} <span class="pill good">${arr.length} aset</span></h3><p class="small muted">${desc}</p></div></div><div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th><th>Tahun Perolehan</th><th>Kode</th><th>Nama / Spesifikasi</th><th>Kategori</th><th>Gedung / Ruangan</th><th>Jumlah</th><th>Kondisi</th><th>Nilai</th><th>Sumber Data</th><th>Aksi</th></tr></thead><tbody>${arr.length?arr.map((a,i)=>{const idx=a._source==='inventaris'?rows('inventaris').findIndex(x=>(x.assetId||x._id)===(a.assetId||a._id)):-1;return `<tr><td>${i+1}</td><td>${a._inventoryYear}</td><td>${esc(a.kode||'—')}</td><td>${esc(a.nama||'')}<br><span class="small muted">${esc(a.merk||'')}</span></td><td>${esc(a.kategori||'—')}</td><td>${esc(a.gedungNama||'')} / ${esc(a.ruanganNama||a.lokasi||'')}</td><td>${esc(a.jumlah||0)} ${esc(a.satuan||'')}</td><td>${cell(a.kondisi,'kondisi')}</td><td>${esc(rupiah(a.nilai||0))}</td><td>${a._source==='barangruangan'?'Barang Lama':'Inventaris'}</td><td>${idx>=0?`<button class="btn smallbtn" onclick="v5OpenInventoryForm(${idx})">Edit Aset</button>`:a._source==='barangruangan'?`<button class="btn smallbtn" onclick="v5EditLegacyRoomItem('${a._id}')">Edit Barang Lama</button>`:'<span class="small muted">Arsip</span>'}</td></tr>`;}).join(''):`<tr><td colspan="11" class="empty">Belum ada aset pada ${esc(title)} untuk ${esc(label)}.</td></tr>`}</tbody></table></div></div>`;};
+    return `<div class="modulehead"><div><h1>Kartu Inventaris Barang (KIB)</h1><div class="muted">KIB dikelompokkan berdasarkan tahun perolehan aset. Pergantian tahun aktif tidak mengubah tahun perolehan.</div></div><div class="quick"><button class="btn primary" onclick="v6ExportKibExcel()">⇩ Ekspor Excel KIB</button><button class="btn" onclick="window.print()">🖨 Cetak KIB</button></div></div>
+      <div class="card" style="margin:14px 0"><div class="formgrid"><div class="field"><label>Tampilan KIB</label><select id="v5KibFilterMode" onchange="v5SetKibFilter(this.value)"><option value="active" ${mode==='active'?'selected':''}>Tahun perolehan aktif (${db.years.activeYear})</option><option value="year" ${mode==='year'?'selected':''}>Tahun tertentu</option><option value="all" ${mode==='all'?'selected':''}>Semua barang / semua tahun</option></select></div><div class="field" id="v5KibYearField" style="${mode==='year'?'':'display:none'}"><label>Pilih Tahun Perolehan</label><select id="v5KibFilterYear" onchange="v5SetKibFilter('year',this.value)">${years.map(y=>`<option value="${y}" ${y===selected?'selected':''}>${y}</option>`).join('')}</select></div></div></div>
+      <div class="notice greenbox">${records.length} aset ditampilkan · ${esc(label)}. Aset yang dibawa ke tahun berikutnya tetap tercatat pada tahun perolehan awalnya.</div>
+      ${card(V12_KIB_OPTIONS[0],'KIB A — Tanah','Tanah dan aset tanah yang telah didata.')}
+      ${card(V12_KIB_OPTIONS[1],'KIB B — Peralatan dan Mesin','Peralatan, mesin, elektronik, mebel, dan peralatan laboratorium.')}
+      ${card(V12_KIB_OPTIONS[2],'KIB C — Gedung dan Bangunan','Gedung dan bangunan milik sekolah yang tercatat sebagai aset.')}
+      ${card(V12_KIB_OPTIONS[3],'KIB D — Jalan, Irigasi dan Jaringan','Jalan, irigasi, jaringan, dan prasarana sejenis.')}
+      ${card(V12_KIB_OPTIONS[4],'KIB E — Aset Tetap Lainnya','Buku/perpustakaan dan aset tetap lainnya.')}
+      ${card(V12_KIB_OPTIONS[5],'KIB F — Konstruksi Dalam Pengerjaan','Pekerjaan pembangunan/pengadaan aset yang masih dalam proses pengerjaan.')}`;
+  }
+  window.v5SetKibFilter=function(mode,year=null){window.v5KibFilterMode=mode||'active';window.v5KibFilterYear=Number(year||document.getElementById('v5KibFilterYear')?.value||db.years.activeYear);render();};
+  window.v6ExportKibExcel=function(){
+    try{
+      const mode=window.v5KibFilterMode||'active',selected=Number(window.v5KibFilterYear||db.years.activeYear),records=v12KibInventoryScope(mode,selected);
+      const sheets=V12_KIB_OPTIONS.map((k,i)=>{
+        const data=records.filter(a=>a.kib===k);
+        const report=v6ReportRows('KARTU INVENTARIS BARANG '+k.toUpperCase(),`Filter ${mode==='all'?'Semua Tahun':mode==='active'?'Tahun Perolehan '+db.years.activeYear:'Tahun Perolehan '+selected}`,['No.','Tahun Perolehan','Kode','Nama Barang / Aset','Kategori','Gedung','Ruangan','Jumlah','Satuan','Kondisi','Nilai Perolehan (Rp)','Sumber'],data.map((a,n)=>[n+1,a._inventoryYear,a.kode||'',a.nama||'',a.kategori||'',a.gedungNama||'',a.ruanganNama||a.lokasi||'',Number(a.jumlah||0),a.satuan||'',a.kondisi||'',Number(a.nilai||0),a.sumber||''] ),[`Jumlah aset: ${data.length}`,`Total unit: ${data.reduce((s,a)=>s+Number(a.jumlah||0),0)}`,`Total nilai: ${rupiah(data.reduce((s,a)=>s+Number(a.nilai||0),0))}`]);
+        return {name:'KIB '+String.fromCharCode(65+i),...report};
+      });
+      v6DownloadXlsx(sheets,`SIPRAS_V6_KIB_${mode==='all'?'SEMUA_TAHUN':mode==='active'?db.years.activeYear:selected}_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }catch(err){console.error(err);alert('Ekspor KIB gagal: '+(err?.message||err));}
+  };
+
+  const v12BaseRender=render;
+  render=function(){
+    if(current==='kib'){
+      document.getElementById('content').innerHTML=v12KibPage();
+      document.getElementById('pageTitle').textContent='Kartu Inventaris (KIB)';
+      document.getElementById('schoolTop').textContent=db.profile.school;
+      applyTheme();mountYearBar();
+    }else v12BaseRender();
+  };
+
+  db.migration=db.migration||{};db.migration.v12CrossYearInventory=true;
+  saveDB();
+})();
+
 </script>
 </body></html>
