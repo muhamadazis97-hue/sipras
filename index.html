@@ -618,7 +618,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
   }
   window.v5ToggleTheme=function(){db.settings.theme=(db.settings.theme||'light')==='dark'?'light':'dark';saveDB();applyTheme()};
   window.v5SetAccent=function(v){document.documentElement.style.setProperty('--accent',v);document.documentElement.style.setProperty('--blue',v);db.settings.accent=v;saveDB()};
-  window.v5ShowAssetDetail=v5ShowAssetDetail;window.v5OpenBuilding=v5OpenBuilding;window.v5DeleteBuilding=v5DeleteBuilding;window.v5FilterRooms=v5FilterRooms;window.v5PrintRoom=v5PrintRoom;window.v5PrintRoomBA=v5PrintRoomBA;
+  window.v5ShowAssetDetail=v5ShowAssetDetail;window.v5OpenBuilding=v5OpenBuilding;window.v5AddRoomToBuilding=v5AddRoomToBuilding;window.v5DeleteBuilding=v5DeleteBuilding;window.v5FilterRooms=v5FilterRooms;window.v5PrintRoom=v5PrintRoom;window.v5PrintRoomBA=v5PrintRoomBA;
   window.v5OpenFacilityLoan=v5OpenFacilityLoan;window.v5DeleteFacilityLoan=v5DeleteFacilityLoan;window.v5AddYear=v5AddYear;window.v5SwitchYear=v5SwitchYear;
 
   function v5PrintRoom(gid,rid,ba=false){
@@ -663,38 +663,75 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
   /* ================= V5 STABILITY / INTEGRATION PATCH ================= */
   // Migrate old V4 location-only records into explicit building/room masters without deleting legacy values.
   function migrateV4Locations(){
-    const legacy=rows('ruangan');
     const buildings=rows('gedung');
     const rooms=rows('ruangan');
-    let legacyBuilding=buildings.find(g=>g.kode==='V4-LEGACY');
-    const needLegacy=legacy.some(r=>!r.gedungId&&String(r.gedung||r.lokasi||'').trim());
-    if(needLegacy&&!legacyBuilding){legacyBuilding={_id:uid(),kode:'V4-LEGACY',nama:'Lokasi Lama V4',lokasi:'Migrasi dari data V4',catatan:'Master penampung lokasi lama hasil migrasi V4.'};buildings.push(legacyBuilding);}
-    if(legacyBuilding){
-      legacy.forEach(r=>{
-        if(!r.gedungId){
-          const label=String(r.gedung||r.lokasi||'Ruangan Lama').trim()||'Ruangan Lama';
-          let rr=rooms.find(x=>x._id===r._id);
-          // Preserve the original room record; only add the missing relational fields.
-          r.gedungId=legacyBuilding._id;r.gedungNama=legacyBuilding.nama;r.gedungKode=legacyBuilding.kode;
-          r.jenis=r.jenis||'Migrasi V4';
-          if(!r.kode) r.kode='V4-'+String(rooms.indexOf(r)+1).padStart(3,'0');
-          if(!r.nama) r.nama=label;
-        }
-      });
-    }
-    // Create a legacy room for inventory rows that only had a free-text location.
     const inv=rows('inventaris');
-    if(legacyBuilding){
-      inv.forEach(a=>{
-        if(!a.gedungId && String(a.lokasi||'').trim()){
-          const label=String(a.lokasi).trim();
-          let room=rooms.find(r=>r.gedungId===legacyBuilding._id&&String(r.nama).trim().toLowerCase()===label.toLowerCase());
-          if(!room){room={_id:uid(),kode:'V4-L-'+String(rooms.filter(r=>r.gedungId===legacyBuilding._id).length+1).padStart(3,'0'),nama:label,gedungId:legacyBuilding._id,gedungNama:legacyBuilding.nama,gedungKode:legacyBuilding.kode,jenis:'Lokasi Lama V4',kondisi:'Baik',catatan:'Dibuat otomatis saat migrasi V4 agar aset tetap memiliki relasi lokasi.'};rooms.push(room)}
-          a.gedungId=room.gedungId;a.ruanganId=room._id;a.gedungNama=room.gedungNama;a.ruanganNama=room.nama;
+
+    // Repair every room-to-building relationship. Older V4 records used free-text
+    // fields (gedung/gedungNama/gedungKode) and may not have gedungId yet.
+    let legacyBuilding=buildings.find(g=>g.kode==='V4-LEGACY');
+    const norm=v=>String(v||'').trim().toLowerCase();
+    const findBuildingForRoom=(r)=>{
+      if(r.gedungId){
+        const byId=buildings.find(g=>g._id===r.gedungId);
+        if(byId)return byId;
+      }
+      const candidates=[r.gedungNama,r.gedung,r.gedungKode,r.lokasi].map(norm).filter(Boolean);
+      if(!candidates.length)return null;
+      return buildings.find(g=>candidates.includes(norm(g.nama))||candidates.includes(norm(g.kode))||candidates.includes(norm(g.lokasi)))||null;
+    };
+
+    rooms.forEach((r,idx)=>{
+      let g=findBuildingForRoom(r);
+      if(!g){
+        const label=String(r.gedungNama||r.gedung||r.lokasi||'Lokasi Lama V4').trim()||'Lokasi Lama V4';
+        if(!legacyBuilding){
+          legacyBuilding={_id:uid(),kode:'V4-LEGACY',nama:'Lokasi Lama V4',lokasi:'Migrasi dari data V4',catatan:'Master penampung lokasi lama hasil migrasi V4.'};
+          buildings.push(legacyBuilding);
         }
-      });
-    }
-    db.data.gedung=buildings;db.data.ruangan=rooms;db.data.inventaris=inv;
+        g=legacyBuilding;
+        if(!r.nama)r.nama=label;
+        if(!r.kode)r.kode='V4-'+String(idx+1).padStart(3,'0');
+        r.jenis=r.jenis||'Migrasi V4';
+      }
+      r.gedungId=g._id;
+      r.gedungNama=g.nama;
+      r.gedungKode=g.kode;
+      r.gedung=r.gedung||g.nama;
+    });
+
+    // Repair inventory relationships using the repaired room master.
+    inv.forEach(a=>{
+      let room=a.ruanganId?rooms.find(r=>r._id===a.ruanganId):null;
+      let g=a.gedungId?buildings.find(x=>x._id===a.gedungId):null;
+      if(!room && String(a.lokasi||'').trim()){
+        const label=norm(a.lokasi);
+        room=rooms.find(r=>norm(r.nama)===label||norm(r.kode)===label||norm((r.kode+' · '+r.nama))===label)||null;
+      }
+      if(!g && room)g=buildings.find(x=>x._id===room.gedungId)||null;
+      if(!room && g && String(a.lokasi||'').trim()){
+        const label=String(a.lokasi).trim();
+        room=rooms.find(r=>r.gedungId===g._id&&norm(r.nama)===norm(label))||null;
+        if(!room){
+          room={_id:uid(),kode:'V4-L-'+String(rooms.filter(r=>r.gedungId===g._id).length+1).padStart(3,'0'),nama:label,gedungId:g._id,gedungNama:g.nama,gedungKode:g.kode,jenis:'Lokasi Lama V4',kondisi:'Baik',catatan:'Dibuat otomatis saat migrasi V4 agar aset tetap memiliki relasi lokasi.'};
+          rooms.push(room);
+        }
+      }
+      if(room){
+        g=buildings.find(x=>x._id===room.gedungId)||g;
+        a.ruanganId=room._id;
+        a.gedungId=room.gedungId;
+        a.ruanganNama=room.nama;
+        a.ruanganKode=room.kode;
+        a.gedungNama=g?.nama||room.gedungNama||'';
+        a.gedungKode=g?.kode||room.gedungKode||'';
+        a.lokasi=room.kode+' · '+room.nama;
+      }
+    });
+
+    db.data.gedung=buildings;
+    db.data.ruangan=rooms;
+    db.data.inventaris=inv;
   }
 
   // V5 room master with QR and relational building selection.
@@ -703,7 +740,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     return `<div class="modulehead"><div><h1>Master Ruangan</h1><div class="muted">Ruangan merupakan master lokasi permanen dan selalu terhubung ke Gedung dari Master Gedung.</div></div><div class="quick"><button class="btn" onclick="v5OpenBuilding()">＋ Tambah Gedung</button><button class="btn primary" onclick="openForm('ruangan')">＋ Tambah Ruangan</button></div></div>
     <div class="toolbar"><div class="toolbar-left"><input class="search" id="tableSearch" placeholder="Cari kode, nama, gedung..." oninput="filterTable()"><span class="small muted">${data.length} ruangan</span></div><div class="toolbar-right"><button class="btn" onclick="exportCSV('ruangan')">⇩ Ekspor CSV</button><button class="btn" onclick="document.getElementById('csvFile').dataset.module='ruangan';document.getElementById('csvFile').click()">⇧ Impor CSV</button></div></div>
     <div class="tablewrap"><table class="data-table" id="dataTable"><thead><tr><th>No.</th><th>Kode</th><th>Nama Ruangan</th><th>Gedung</th><th>Jenis</th><th>Kapasitas</th><th>Kondisi</th><th>QR</th><th>Aksi</th></tr></thead><tbody>
-    ${data.length?data.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.kode)}</td><td>${esc(r.nama)}</td><td>${esc(r.gedungNama||'—')}</td><td>${esc(r.jenis||'—')}</td><td>${esc(r.kapasitas||'—')}</td><td>${cell(r.kondisi,'kondisi')}</td><td><button class="btn smallbtn" onclick="v5ShowRoomQR(${i})">QR</button></td><td><button class="btn smallbtn" onclick="openForm('ruangan',${i})">Edit</button> <button class="btn smallbtn danger" onclick="removeRow('ruangan',${i})">Hapus</button></td></tr>`).join(''):`<tr><td colspan="9" class="empty">Belum ada ruangan.</td></tr>`}</tbody></table></div>`;
+    ${data.length?data.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.kode)}</td><td>${esc(r.nama)}</td><td>${esc((rows('gedung').find(g=>g._id===r.gedungId)?.nama)||r.gedungNama||'—')}</td><td>${esc(r.jenis||'—')}</td><td>${esc(r.kapasitas||'—')}</td><td>${cell(r.kondisi,'kondisi')}</td><td><button class="btn smallbtn" onclick="v5ShowRoomQR(${i})">QR</button></td><td><button class="btn smallbtn" onclick="openForm('ruangan',${i})">Edit</button> <button class="btn smallbtn danger" onclick="removeRow('ruangan',${i})">Hapus</button></td></tr>`).join(''):`<tr><td colspan="9" class="empty">Belum ada ruangan.</td></tr>`}</tbody></table></div>`;
   }
 
   function v5ShowRoomQR(i){
