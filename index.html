@@ -198,32 +198,138 @@ function v6ExportModuleExcel(key){const m=modules[key],data=rows(key);if(!m)retu
 function v6ExportRoomExcel(){const gid=document.getElementById('roomFilterG')?.value||'',rid=document.getElementById('roomFilterR')?.value||'';const g=rows('gedung').find(x=>x._id===gid),r=rows('ruangan').find(x=>x._id===rid);const inv=rows('inventaris').filter(a=>(!gid||a.gedungId===gid)&&(!rid||a.ruanganId===rid)),old=rows('barangruangan').filter(a=>(!gid||a.gedungId===gid)&&(!rid||a.ruanganId===rid));const label=g?`${g.kode||''} · ${g.nama||''}`:'Semua Gedung',roomLabel=r?`${r.kode||''} · ${r.nama||''}`:'Semua Ruangan';const s1=v6ReportRows('LAPORAN PENDATAAN BARANG PER RUANGAN',`${label} · ${roomLabel} · Tahun ${db.years.activeYear}`,['No.','Kode','Nama Barang','Jumlah','Satuan','Kondisi','Nilai (Rp)','Kategori','KIB','Merek / Spesifikasi','Tanggal Perolehan'],inv.map((a,i)=>[i+1,a.kode||'',a.nama||'',Number(a.jumlah||0),a.satuan||'',a.kondisi||'',Number(a.nilai||0),a.kategori||'',a.kib||'',a.merk||'',a.tanggal||'']),[`Inventaris Tahun Berjalan: ${inv.length} data`,`Total unit: ${inv.reduce((s,a)=>s+Number(a.jumlah||0),0)}`]);const s2=v6ReportRows('LAPORAN BARANG LAMA PER RUANGAN',`${label} · ${roomLabel}`,['No.','Kode','Nama Barang','Jumlah','Satuan','Tahun','Kondisi','Nilai / Perkiraan (Rp)','Kategori','KIB','Merek / Spesifikasi','Sumber'],old.map((a,i)=>[i+1,a.kode||'',a.nama||'',Number(a.jumlah||0),a.satuan||'',a.tahun||'',a.kondisi||'',Number(a.nilai||0),a.kategori||'',a.kib||'',a.merk||'',a.sumber||'']),[`Barang lama: ${old.length} data`,`Total unit: ${old.reduce((s,a)=>s+Number(a.jumlah||0),0)}`]);v6DownloadXlsx([{name:'Inventaris Ruangan',...s1},{name:'Barang Lama',...s2}],`SIPRAS_V6_PENDATAAN_RUANGAN_${new Date().toISOString().slice(0,10)}.xlsx`)}
 function v6ExportKibExcel(){
   try{
+    /*
+      Ekspor KIB dibuat mandiri agar tidak bergantung pada fungsi internal
+      v5KibInventoryScope/v5KibRowsByType. Dengan demikian ekspor tetap
+      berjalan walaupun salah satu fungsi migrasi lama belum tersedia.
+    */
+    const kibOptions=['A - Tanah','B - Peralatan dan Mesin','C - Gedung dan Bangunan','D - Jalan, Irigasi dan Jaringan','E - Aset Tetap Lainnya','F - Konstruksi Dalam Pengerjaan'];
+    const categoryKib={
+      'Peralatan dan Mesin':'B - Peralatan dan Mesin',
+      'Mebel':'B - Peralatan dan Mesin',
+      'Elektronik':'B - Peralatan dan Mesin',
+      'Buku/Perpustakaan':'E - Aset Tetap Lainnya',
+      'Bangunan':'C - Gedung dan Bangunan',
+      'Tanah':'A - Tanah',
+      'Peralatan Laboratorium':'B - Peralatan dan Mesin',
+      'Lainnya':'B - Peralatan dan Mesin'
+    };
     const mode=window.v5KibFilterMode||'active';
     const activeYear=Number(db.years?.activeYear||db.profile?.year||new Date().getFullYear());
-    const year=Number(window.v5KibFilterYear||activeYear);
-    const records=Array.isArray(v5KibInventoryScope(mode,year))?v5KibInventoryScope(mode,year):[];
-    const groups=v5KibRowsByType(records)||{};
+    const selectedYear=Number(window.v5KibFilterYear||activeYear);
+    const records=[];
+    const push=(a,source,inventoryYear)=>{
+      if(!a||a.assetStatus==='Dihapuskan')return;
+      const y=Number(a.tahunInventaris||a.tahun||inventoryYear||activeYear);
+      if(mode==='year'&&y!==selectedYear)return;
+      const kib=a.kib||a.jenis||categoryKib[a.kategori]||'B - Peralatan dan Mesin';
+      if(!kibOptions.includes(kib))return;
+      records.push({...a,_source:source,_inventoryYear:y,assetId:a.assetId||a._id,kib});
+    };
+
+    if(mode==='all'){
+      const seen=new Set();
+      Object.keys(db.years?.years||{}).sort((a,b)=>Number(b)-Number(a)).forEach(y=>{
+        (db.years.years[y]||[]).forEach(a=>{
+          const id=a.assetId||a._id||('snapshot-'+y+'-'+a.kode+'-'+a.nama);
+          if(!seen.has(id)){seen.add(id);push(a,'inventaris',Number(y));}
+        });
+      });
+      rows('inventaris').forEach(a=>{
+        const id=a.assetId||a._id||('current-'+a.kode+'-'+a.nama);
+        if(!seen.has(id)){seen.add(id);push(a,'inventaris',activeYear);}
+      });
+    }else{
+      const src=mode==='year'&&selectedYear!==activeYear
+        ?(db.years?.years?.[selectedYear]||[])
+        :rows('inventaris');
+      src.forEach(a=>push(a,'inventaris',mode==='year'?selectedYear:activeYear));
+    }
+
+    // Barang lama tetap ikut dalam KIB dan tidak membuat ekspor gagal apabila kosong.
+    rows('barangruangan').forEach(a=>push(a,'barangruangan',a.tahun||activeYear));
+
+    const groups={};
+    kibOptions.forEach(k=>groups[k]=[]);
+    records.forEach(r=>{if(groups[r.kib])groups[r.kib].push(r);});
+
     const sheets=[];
-    const summaryRows=V5_KIB_OPTIONS.map((k,i)=>{
-      const arr=Array.isArray(groups[k])?groups[k]:[];
-      return [i+1,k.split(' - ')[0],k.split(' - ')[1]||'',arr.length,arr.reduce((s,x)=>s+Number(x.jumlah||0),0),arr.reduce((s,x)=>s+Number(x.nilai||0),0)];
+    const filterLabel=mode==='all'
+      ?'Semua barang / semua tahun'
+      :mode==='year'
+        ?`Tahun ${selectedYear}`
+        :`Tahun berjalan ${activeYear}`;
+
+    // Sheet rekap selalu dibuat, termasuk ketika seluruh KIB masih kosong.
+    const summaryRows=kibOptions.map((k,i)=>{
+      const arr=groups[k]||[];
+      return [i+1,k.split(' - ')[0],k.split(' - ')[1]||'',arr.length,
+        arr.reduce((s,x)=>s+Number(x.jumlah||0),0),
+        arr.reduce((s,x)=>s+Number(x.nilai||0),0)];
     });
-    const summary=v6ReportRows('REKAP KARTU INVENTARIS BARANG (KIB)',`Filter ${mode==='all'?'Semua barang / semua tahun':mode==='year'?'Tahun '+year:'Tahun berjalan '+activeYear} · Dicetak ${new Date().toLocaleDateString('id-ID')}`,['No.','KIB','Kelompok','Jumlah Aset','Total Unit','Total Nilai (Rp)'],summaryRows,[`Sumber data: Inventaris Barang dan Barang Lama per Ruangan`,`Total aset seluruh KIB: ${records.length}`]);
+    const summary=v6ReportRows(
+      'REKAP KARTU INVENTARIS BARANG (KIB)',
+      `${filterLabel} · Dicetak ${new Date().toLocaleDateString('id-ID')}`,
+      ['No.','KIB','Kelompok','Jumlah Aset','Total Unit','Total Nilai (Rp)'],
+      summaryRows,
+      [
+        'Sumber data: Inventaris Barang dan Barang Lama per Ruangan',
+        `Total aset seluruh KIB: ${records.length}`,
+        `Total nilai seluruh KIB: ${rupiah(records.reduce((s,x)=>s+Number(x.nilai||0),0))}`
+      ]
+    );
     sheets.push({name:'Rekap KIB',...summary});
-    V5_KIB_OPTIONS.forEach(k=>{
-      const rowsK=Array.isArray(groups[k])?groups[k]:[];
+
+    // Sheet A-F selalu dibuat. Data kosong menghasilkan tabel laporan kosong,
+    // bukan error/alert.
+    kibOptions.forEach(k=>{
+      const arr=groups[k]||[];
       const label=k.split(' - ')[0];
-      const report=v6ReportRows(`KARTU INVENTARIS BARANG (KIB) ${label}`,`Kelompok ${k} · ${mode==='all'?'Semua tahun':`Tahun ${year}`} · ${new Date().toLocaleDateString('id-ID')}`,
-        ['No.','Tahun','Kode/Register','Nama/Spesifikasi','Kategori','Gedung/Ruangan','Jumlah','Satuan','Kondisi','Nilai (Rp)','Sumber'],
-        rowsK.map((x,i)=>[i+1,x._inventoryYear||'',x.kode||'',x.nama||'',x.kategori||'',`${x.gedungNama||''}${(x.gedungNama||x.ruanganNama||x.lokasi)?' / ':''}${x.ruanganNama||x.lokasi||''}`,Number(x.jumlah||0),x.satuan||'',x.kondisi||'',Number(x.nilai||0),x._source==='barangruangan'?'Barang Lama':'Inventaris']),
-        [`Jumlah aset: ${rowsK.length}`,`Total unit: ${rowsK.reduce((s,x)=>s+Number(x.jumlah||0),0)}`,`Total nilai: ${rupiah(rowsK.reduce((s,x)=>s+Number(x.nilai||0),0))}`]);
+      const report=v6ReportRows(
+        `KARTU INVENTARIS BARANG (KIB) ${label}`,
+        `${k} · ${filterLabel} · Dicetak ${new Date().toLocaleDateString('id-ID')}`,
+        [
+          'No.','NIBAR / Register','Kode Barang','Nama Barang / Aset',
+          'Merk / Spesifikasi','Kategori','Gedung / Ruangan','Tahun Perolehan',
+          'Jumlah','Satuan','Kondisi','Nilai Perolehan (Rp)','Sumber Dana',
+          'Nomor Dokumen','Luas / Volume','Keterangan'
+        ],
+        arr.map((x,i)=>[
+          i+1,
+          x.nibar||x.nibarId||x.kode||'',
+          x.kode||'',
+          x.nama||'',
+          x.merk||'',
+          x.kategori||'',
+          `${x.gedungNama||''}${(x.gedungNama||x.ruanganNama||x.lokasi)?' / ':''}${x.ruanganNama||x.lokasi||''}`,
+          x._inventoryYear||x.tahun||'',
+          Number(x.jumlah||0),
+          x.satuan||'',
+          x.kondisi||'',
+          Number(x.nilai||0),
+          x.sumber||'',
+          x.dokumen||'',
+          x.luas||x.volume||'',
+          x.catatan||''
+        ]),
+        [
+          `Jumlah aset: ${arr.length}`,
+          `Total unit: ${arr.reduce((s,x)=>s+Number(x.jumlah||0),0)}`,
+          `Total nilai: ${rupiah(arr.reduce((s,x)=>s+Number(x.nilai||0),0))}`,
+          `Sumber: ${arr.length?([...new Set(arr.map(x=>x._source==='barangruangan'?'Barang Lama':'Inventaris'))].join(', ')):'Inventaris Barang dan Barang Lama per Ruangan'}`
+        ]
+      );
       sheets.push({name:`KIB ${label}`,...report});
     });
+
     const safeDate=new Date().toISOString().slice(0,10);
-    v6DownloadXlsx(sheets,`SIPRAS_V6_KIB_${mode==='all'?'SEMUA_TAHUN':year}_${safeDate}.xlsx`);
+    v6DownloadXlsx(
+      sheets,
+      `SIPRAS_V6_KIB_${mode==='all'?'SEMUA_TAHUN':selectedYear}_${safeDate}.xlsx`
+    );
   }catch(err){
     console.error('Ekspor KIB gagal:',err);
-    alert('Ekspor Excel KIB gagal. Data KIB tetap aman. Silakan coba lagi. Detail: '+(err?.message||err));
+    alert('Ekspor Excel KIB gagal. Data KIB tetap aman. Detail: '+(err?.message||err));
   }
 }
 window.v6ExportKibExcel=v6ExportKibExcel;
