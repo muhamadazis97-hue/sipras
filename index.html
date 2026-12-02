@@ -515,6 +515,10 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     </tbody></table></div>
     <div class="quick" style="margin-top:12px"><button class="btn" onclick="v5PrintRoom('${gid}','${rid}')">🖨 Cetak daftar ruangan</button><button class="btn" onclick="v5PrintRoomBA('${gid}','${rid}')">📄 Cetak berita acara pemeriksaan</button></div>`;
   }
+  function v5OpenInventoryForm(index=null){
+    return openForm('inventaris',index);
+  }
+  window.v5OpenInventoryForm=v5OpenInventoryForm;
   function v5ShowAssetDetail(id){window.v5AssetId=id;current='detailaset';render()}
   function assetDetailPage(id){
     const a=rows('inventaris').find(x=>x._id===id);if(!a)return `<div class="empty">Aset tidak ditemukan.</div>`;
@@ -631,7 +635,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
   }
   window.v5ToggleTheme=function(){db.settings.theme=(db.settings.theme||'light')==='dark'?'light':'dark';saveDB();applyTheme()};
   window.v5SetAccent=function(v){document.documentElement.style.setProperty('--accent',v);document.documentElement.style.setProperty('--blue',v);db.settings.accent=v;saveDB()};
-  window.v5ShowAssetDetail=v5ShowAssetDetail;window.v5OpenBuilding=v5OpenBuilding;window.v5AddRoomToBuilding=v5AddRoomToBuilding;window.v5DeleteBuilding=v5DeleteBuilding;window.v5FilterRooms=v5FilterRooms;window.v5PrintRoom=v5PrintRoom;window.v5PrintRoomBA=v5PrintRoomBA;window.v5AddInventoryForRoom=v5AddInventoryForRoom;window.v5RoomFilter=v5RoomFilter;window.v5ShowRoomQR=v5ShowRoomQR;window.openForm=window.openForm||openForm;window.navigate=window.navigate||navigate;
+  window.v5ShowAssetDetail=v5ShowAssetDetail;window.v5OpenBuilding=v5OpenBuilding;window.v5AddRoomToBuilding=v5AddRoomToBuilding;window.v5DeleteBuilding=v5DeleteBuilding;window.v5FilterRooms=v5FilterRooms;window.v5PrintRoom=v5PrintRoom;window.v5PrintRoomBA=v5PrintRoomBA;window.v5AddInventoryForRoom=v5AddInventoryForRoom;window.v5RoomFilter=v5RoomFilter;window.v5ShowRoomQR=v5ShowRoomQR;window.openForm=openForm;window.navigate=navigate;
   window.v5OpenFacilityLoan=v5OpenFacilityLoan;window.v5DeleteFacilityLoan=v5DeleteFacilityLoan;window.v5AddYear=v5AddYear;window.v5SwitchYear=v5SwitchYear;window.v5PrintRoomBA=v5PrintRoomBA;window.v5AddInventoryForRoom=v5AddInventoryForRoom;window.v5RoomFilter=v5RoomFilter;window.v5ShowRoomQR=v5ShowRoomQR;
 
   function v5PrintRoomBA(gid,rid){ return v5PrintRoom(gid,rid,true); }
@@ -768,6 +772,24 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
   }
   function printV5QR(id,title,code){const box=document.getElementById(id),canvas=box?.querySelector('canvas'),img=box?.querySelector('img'),src=canvas?canvas.toDataURL('image/png'):(img?img.src:'');if(!src){alert('QR belum tersedia.');return}const w=window.open('','_blank','width=520,height=620');if(!w){alert('Izinkan pop-up browser untuk mencetak QR.');return}w.document.write(`<!doctype html><html><head><title>QR ${esc(title)}</title><style>body{font-family:Arial;text-align:center;padding:35px}img{width:260px;height:260px}</style></head><body><h2>SIPRAS V5 — QR ${esc(title)}</h2><img src="${src}"><h3>Kode: ${esc(code)}</h3><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()}
   window.v5ShowRoomQR=v5ShowRoomQR;window.printV5QR=printV5QR;
+  // V5 must own the global form handler because legacy V4 buttons call window.openForm().
+  window.openForm=openForm;
+  // Make the three V5 entry points explicit instead of relying on legacy inline handlers.
+  const legacyModulePage=modulePage;
+  modulePage=function(key){
+    const html=legacyModulePage(key);
+    if(key==='inventaris'){
+      return html
+        .replace("onclick=\"openForm('inventaris')\"","onclick=\"v5OpenInventoryForm()\"")
+        .replace(/onclick=\"openForm\('inventaris',(\d+)\)\"/g,"onclick=\"v5OpenInventoryForm($1)\"");
+    }
+    if(key==='ruangan'){
+      return html.replace("onclick=\"openForm('ruangan')\"","onclick=\"openForm('ruangan')\"");
+    }
+    return html;
+  };
+
+
 
   // KIB is a projection of the inventory master, not a second database.
   function v5KibPage(){
