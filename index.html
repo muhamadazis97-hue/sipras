@@ -342,7 +342,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     return `<div class="modulehead"><div><h1>Master Gedung</h1><div class="muted">Gedung adalah data master permanen dan tidak ikut terhapus saat pergantian tahun.</div></div><button class="btn primary" onclick="v5OpenBuilding()">＋ Tambah Gedung</button></div>
     <div class="toolbar"><div class="toolbar-left"><input class="search" id="tableSearch" placeholder="Cari gedung..." oninput="filterTable()"><span class="small muted">${data.length} gedung</span></div></div>
     <div class="tablewrap"><table class="data-table" id="dataTable"><thead><tr><th>No.</th><th>Kode</th><th>Nama Gedung</th><th>Lokasi</th><th>Jumlah Ruangan</th><th>Aksi</th></tr></thead><tbody>
-    ${data.length?data.map((g,i)=>`<tr><td>${i+1}</td><td>${esc(g.kode)}</td><td>${esc(g.nama)}</td><td>${esc(g.lokasi)}</td><td>${rows('ruangan').filter(r=>r.gedungId===g._id).length}</td><td><button class="btn smallbtn" onclick="v5OpenBuilding(${i})">Edit</button> <button class="btn smallbtn danger" onclick="v5DeleteBuilding(${i})">Hapus</button></td></tr>`).join(''):`<tr><td colspan="6" class="empty">Belum ada gedung.</td></tr>`}
+    ${data.length?data.map((g,i)=>`<tr><td>${i+1}</td><td>${esc(g.kode)}</td><td>${esc(g.nama)}</td><td>${esc(g.lokasi)}</td><td>${rows('ruangan').filter(r=>r.gedungId===g._id).length}</td><td><button class="btn smallbtn" onclick="v5OpenBuilding(${i})">Edit</button> <button class="btn smallbtn" onclick="v5AddRoomToBuilding('${g._id}')">＋ Ruangan</button> <button class="btn smallbtn danger" onclick="v5DeleteBuilding(${i})">Hapus</button></td></tr>`).join(''):`<tr><td colspan="6" class="empty">Belum ada gedung.</td></tr>`}
     </tbody></table></div>`;
   }
   function v5OpenBuilding(i=null){
@@ -354,11 +354,25 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
       <div class="field full"><label>Lokasi</label><input name="lokasi" value="${esc(r.lokasi||'')}"></div>
       <div class="field full"><label>Keterangan</label><textarea name="catatan">${esc(r.catatan||'')}</textarea></div></form>`;
     editing={key:'gedung',index:i};document.getElementById('saveBtn').style.display='';document.getElementById('modal').classList.add('show');
-    document.getElementById('saveBtn').onclick=()=>{let f=document.getElementById('v5BuildingForm');if(!f.reportValidity())return;let o=Object.fromEntries(new FormData(f));o._id=r._id||uid();let a=rows('gedung');if(a.some((x,j)=>j!==i&&x.kode===o.kode)){alert('Kode gedung sudah digunakan.');return}if(i===null)a.push(o);else a[i]=o;db.data.gedung=a;saveDB();log((i===null?'Menambahkan':'Memperbarui')+' gedung '+o.nama);closeModal();render()};
+    document.getElementById('saveBtn').onclick=()=>{let f=document.getElementById('v5BuildingForm');if(!f.reportValidity())return;let o=Object.fromEntries(new FormData(f));o._id=r._id||uid();let a=rows('gedung');if(a.some((x,j)=>j!==i&&x.kode===o.kode)){alert('Kode gedung sudah digunakan.');return}const oldBuilding=r;
+      if(i===null)a.push(o);else a[i]=o;
+      db.data.gedung=a;
+      if(oldBuilding&&oldBuilding._id===o._id){
+        rows('ruangan').forEach(room=>{if(room.gedungId===o._id){room.gedungNama=o.nama;room.gedungKode=o.kode;}});
+        rows('inventaris').forEach(asset=>{if(asset.gedungId===o._id){asset.gedungNama=o.nama;asset.gedungKode=o.kode;}});
+      }
+      saveDB();log((i===null?'Menambahkan':'Memperbarui')+' gedung '+o.nama);closeModal();render()};
   }
   function v5DeleteBuilding(i){
     const g=rows('gedung')[i];if(rows('ruangan').some(r=>r.gedungId===g._id)){alert('Gedung masih memiliki ruangan. Hapus/pindahkan ruangan terlebih dahulu.');return}
     if(confirm('Hapus gedung ini?')){let a=rows('gedung');a.splice(i,1);db.data.gedung=a;saveDB();log('Menghapus gedung '+g.nama);render()}
+  }
+
+  function v5AddRoomToBuilding(gid){
+    const g=rows('gedung').find(x=>x._id===gid);
+    if(!g){alert('Gedung tidak ditemukan.');return;}
+    window.v5PendingRoomLocation={gedungId:gid};
+    openForm('ruangan');
   }
 
   // Room master form uses the existing V4 room records plus V5 relational fields.
@@ -379,7 +393,9 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
         <div class="field"><label>Penanggung Jawab</label><input name="penanggungjawab" value="${esc(r.penanggungjawab||'')}"></div>
         <div class="field"><label>Kondisi</label><select name="kondisi">${['Baik','Rusak Ringan','Rusak Berat'].map(x=>`<option ${r.kondisi===x?'selected':''}>${x}</option>`).join('')}</select></div>
         <div class="field full"><label>Keterangan</label><textarea name="catatan">${esc(r.catatan||'')}</textarea></div></form>`;
-      document.querySelector('#recordForm [name=gedungId]').value=r.gedungId||'';
+      const pendingRoom=window.v5PendingRoomLocation||{};
+      document.querySelector('#recordForm [name=gedungId]').value=r.gedungId||pendingRoom.gedungId||'';
+      if(window.v5PendingRoomLocation) delete window.v5PendingRoomLocation;
     }else{
       const rooms=rows('ruangan');
       document.getElementById('modalBody').innerHTML=`<form id="recordForm" class="formgrid">
@@ -390,8 +406,9 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
         <div class="field"><label>Merek / Spesifikasi</label><input name="merk" value="${esc(r.merk||'')}"></div>
         <div class="field"><label>Jumlah</label><input name="jumlah" type="number" min="0" value="${esc(r.jumlah??1)}" required></div>
         <div class="field"><label>Satuan</label><input name="satuan" value="${esc(r.satuan||'unit')}"></div>
-        <div class="field"><label>Gedung</label><select id="v5Gedung" name="gedungId" onchange="v5FilterRooms(this.value)" required><option value="">Pilih gedung...</option>${buildingOptions()}</select></div>
-        <div class="field"><label>Ruangan</label><select id="v5Ruangan" name="ruanganId" required><option value="">Pilih ruangan...</option></select></div>
+        <div class="field"><label>Gedung</label><select id="v5Gedung" name="gedungId" onchange="v5FilterRooms(this.value)" required><option value="">Pilih gedung...</option>${buildingOptions()}</select><small class="muted">Sumber data: Master Gedung.</small></div>
+        <div class="field"><label>Ruangan</label><select id="v5Ruangan" name="ruanganId" required><option value="">Pilih ruangan...</option></select><small class="muted">Hanya ruangan yang terdaftar pada Gedung terpilih yang ditampilkan.</small></div>
+        <div class="field full" id="v5LocationHelp" style="display:none"><div class="notice warnbox">Belum tersedia Gedung/Ruangan. Buat <b>Master Gedung</b> dan <b>Master Ruangan</b> terlebih dahulu, lalu kembali ke pendataan barang.</div></div>
         <div class="field"><label>Tanggal Perolehan</label><input name="tanggal" type="date" value="${esc(r.tanggal||'')}"></div>
         <div class="field"><label>Sumber Dana</label><select name="sumber">${['BOS','APBD','APBN','Hibah','Komite','Lainnya'].map(x=>`<option ${r.sumber===x?'selected':''}>${x}</option>`).join('')}</select></div>
         <div class="field"><label>Nilai Perolehan (Rp)</label><input name="nilai" type="number" min="0" value="${esc(r.nilai||0)}"></div>
@@ -399,8 +416,12 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
         <div class="field full"><label>Link Foto / Dokumen Google Drive</label><input name="driveUrl" type="url" value="${esc(r.driveUrl||'')}" placeholder="https://drive.google.com/..."></div>
         <div class="field full"><label>Keterangan</label><textarea name="catatan">${esc(r.catatan||'')}</textarea></div>
         <input type="hidden" name="qr" value="${esc(r.qr||'')}"></form>`;
-      document.getElementById('v5Gedung').value=r.gedungId||'';
-      v5FilterRooms(r.gedungId||'',r.ruanganId||'');
+      const pending=window.v5PendingInventoryLocation||{};
+      const selectedGedung=r.gedungId||pending.gedungId||'';
+      const selectedRuangan=r.ruanganId||pending.ruanganId||'';
+      document.getElementById('v5Gedung').value=selectedGedung;
+      v5FilterRooms(selectedGedung,selectedRuangan);
+      if(window.v5PendingInventoryLocation) delete window.v5PendingInventoryLocation;
     }
     document.getElementById('saveBtn').style.display='';document.getElementById('modal').classList.add('show');
     document.getElementById('saveBtn').onclick=()=>v5SaveMaster(key,index);
@@ -410,6 +431,10 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     const list=rows('ruangan').filter(r=>!gid||r.gedungId===gid);
     el.innerHTML='<option value="">Pilih ruangan...</option>'+list.map(r=>`<option value="${esc(r._id)}">${esc(r.kode)} · ${esc(r.nama)}</option>`).join('');
     if(selected)el.value=selected;
+    const gsel=document.getElementById('v5Gedung');
+    const help=document.getElementById('v5LocationHelp');
+    if(gsel&&help) help.style.display=rows('gedung').length&&rows('ruangan').length?'none':'block';
+    if(el) el.disabled=!!gid && list.length===0;
   }
   function autoCode(){
     const prefix=db.settings.codePrefix||'SMPN2';let n=rows('inventaris').length+1;
@@ -420,7 +445,9 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     const f=document.getElementById('recordForm');if(!f.reportValidity())return;let o=Object.fromEntries(new FormData(f));
     const a=rows(key),old=index===null?null:a[index];o._id=old?old._id:uid();
     if(key==='ruangan'){
-      const g=rows('gedung').find(x=>x._id===o.gedungId);o.gedungNama=g?.nama||'';o.gedungKode=g?.kode||'';
+      const g=rows('gedung').find(x=>x._id===o.gedungId);
+      if(!g){alert('Gedung wajib dipilih dari Master Gedung.');return}
+      o.gedungId=g._id;o.gedungNama=g.nama;o.gedungKode=g.kode;
       if(a.some((x,j)=>j!==index&&x.kode===o.kode)){alert('Kode ruangan sudah digunakan.');return}
       ['luas','kapasitas'].forEach(k=>{if(o[k]!=='')o[k]=Number(o[k])});
     }else{
@@ -428,18 +455,46 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
       if(!o.kode)o.kode=autoCode();
       if(a.some((x,j)=>j!==index&&x.kode===o.kode)){alert('Kode inventaris sudah digunakan. Silakan gunakan kode lain.');return}
       const room=rows('ruangan').find(x=>x._id===o.ruanganId);const g=rows('gedung').find(x=>x._id===o.gedungId);
-      if(!room||!g){alert('Gedung dan ruangan wajib dipilih.');return}
-      o.lokasi=room.kode+' · '+room.nama;o.gedungNama=g.nama;o.ruanganNama=room.nama;o.assetStatus=old?.assetStatus||'Aktif';
+      if(!g){alert('Gedung belum dipilih. Pilih Gedung dari Master Gedung terlebih dahulu.');return}
+      if(!room){alert('Ruangan belum dipilih. Tambahkan Ruangan pada Gedung tersebut terlebih dahulu.');return}
+      if(room.gedungId!==g._id){alert('Ruangan yang dipilih tidak terdaftar pada Gedung tersebut. Silakan pilih ulang Ruangan.');return}
+      o.gedungId=g._id;o.ruanganId=room._id;
+      o.lokasi=room.kode+' · '+room.nama;o.gedungNama=g.nama;o.gedungKode=g.kode;o.ruanganNama=room.nama;o.ruanganKode=room.kode;o.assetStatus=old?.assetStatus||'Aktif';
       if(o.driveUrl&&!/^https?:\/\//i.test(o.driveUrl)){alert('Link harus diawali http:// atau https://');return}
     }
     if(index===null)a.push(o);else a[index]=o;db.data[key]=a;
+    if(key==='ruangan'){
+      rows('inventaris').forEach(asset=>{
+        if(asset.ruanganId===o._id){
+          asset.ruanganNama=o.nama;asset.ruanganKode=o.kode;asset.gedungId=o.gedungId;
+          asset.gedungNama=o.gedungNama;asset.gedungKode=o.gedungKode;
+          asset.lokasi=o.kode+' · '+o.nama;
+        }
+      });
+    }
     if(key==='inventaris'){db.years.years[db.years.activeYear]=JSON.parse(JSON.stringify(a));}
     saveDB();log((index===null?'Menambahkan ':'Memperbarui ')+modules[key].title);closeModal();render();
   }
 
+  function v5AddInventoryForRoom(){
+    const gid=document.getElementById('roomFilterG')?.value||'';
+    const rid=document.getElementById('roomFilterR')?.value||'';
+    if(!gid){
+      alert('Pilih Gedung terlebih dahulu.');
+      document.getElementById('roomFilterG')?.focus();
+      return;
+    }
+    if(!rid){
+      alert('Pilih Ruangan terlebih dahulu.');
+      document.getElementById('roomFilterR')?.focus();
+      return;
+    }
+    window.v5PendingInventoryLocation={gedungId:gid,ruanganId:rid};
+    openForm('inventaris');
+  }
   function roomInventoryPage(){
     const gs=rows('gedung'),rs=rows('ruangan'),inv=rows('inventaris');
-    return `<div class="modulehead"><div><h1>Pendataan Barang per Ruangan</h1><div class="muted">Inventaris terpusat berdasarkan master gedung dan ruangan.</div></div><button class="btn primary" onclick="openForm('inventaris')">＋ Tambah Barang</button></div>
+    return `<div class="modulehead"><div><h1>Pendataan Barang per Ruangan</h1><div class="muted">Inventaris terpusat berdasarkan master gedung dan ruangan.</div></div><button class="btn primary" onclick="v5AddInventoryForRoom()">＋ Tambah Barang</button></div>
     <div class="card" style="margin:14px 0"><div class="formgrid">
       <div class="field"><label>Gedung</label><select id="roomFilterG" onchange="v5RoomFilter()"><option value="">Semua gedung</option>${gs.map(g=>`<option value="${esc(g._id)}">${esc(g.kode)} · ${esc(g.nama)}</option>`).join('')}</select></div>
       <div class="field"><label>Ruangan</label><select id="roomFilterR" onchange="v5RoomFilter()"><option value="">Semua ruangan</option>${rs.map(r=>`<option value="${esc(r._id)}">${esc(r.kode)} · ${esc(r.nama)}</option>`).join('')}</select></div>
@@ -645,7 +700,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
   // V5 room master with QR and relational building selection.
   function roomMasterPage(){
     const data=rows('ruangan');
-    return `<div class="modulehead"><div><h1>Master Ruangan</h1><div class="muted">Ruangan merupakan master lokasi permanen dan selalu terhubung ke gedung.</div></div><button class="btn primary" onclick="openForm('ruangan')">＋ Tambah Ruangan</button></div>
+    return `<div class="modulehead"><div><h1>Master Ruangan</h1><div class="muted">Ruangan merupakan master lokasi permanen dan selalu terhubung ke Gedung dari Master Gedung.</div></div><div class="quick"><button class="btn" onclick="v5OpenBuilding()">＋ Tambah Gedung</button><button class="btn primary" onclick="openForm('ruangan')">＋ Tambah Ruangan</button></div></div>
     <div class="toolbar"><div class="toolbar-left"><input class="search" id="tableSearch" placeholder="Cari kode, nama, gedung..." oninput="filterTable()"><span class="small muted">${data.length} ruangan</span></div><div class="toolbar-right"><button class="btn" onclick="exportCSV('ruangan')">⇩ Ekspor CSV</button><button class="btn" onclick="document.getElementById('csvFile').dataset.module='ruangan';document.getElementById('csvFile').click()">⇧ Impor CSV</button></div></div>
     <div class="tablewrap"><table class="data-table" id="dataTable"><thead><tr><th>No.</th><th>Kode</th><th>Nama Ruangan</th><th>Gedung</th><th>Jenis</th><th>Kapasitas</th><th>Kondisi</th><th>QR</th><th>Aksi</th></tr></thead><tbody>
     ${data.length?data.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.kode)}</td><td>${esc(r.nama)}</td><td>${esc(r.gedungNama||'—')}</td><td>${esc(r.jenis||'—')}</td><td>${esc(r.kapasitas||'—')}</td><td>${cell(r.kondisi,'kondisi')}</td><td><button class="btn smallbtn" onclick="v5ShowRoomQR(${i})">QR</button></td><td><button class="btn smallbtn" onclick="openForm('ruangan',${i})">Edit</button> <button class="btn smallbtn danger" onclick="removeRow('ruangan',${i})">Hapus</button></td></tr>`).join(''):`<tr><td colspan="9" class="empty">Belum ada ruangan.</td></tr>`}</tbody></table></div>`;
@@ -692,6 +747,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     else if(current==='kib')document.getElementById('content').innerHTML=v5KibPage();
     else oldRenderV5();
     document.getElementById('pageTitle').textContent=pageName(current);document.getElementById('schoolTop').textContent=db.profile.school;applyTheme();mountYearBar();
+    if(current==='ruangbarang')setTimeout(()=>v5RoomFilter(),0);
   };
 
   // Run relational migration before final V5 initialization.
