@@ -757,6 +757,11 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     else if(gid&&rs.length===1)rEl.value=rs[0]._id;
     rEl.disabled=!!gid&&rs.length===0;
     const rid=rEl.value||'';
+    // Pertahankan pilihan Gedung/Ruangan agar setelah menyimpan data, pengguna
+    // tetap berada pada konteks ruangan yang sama dan tidak perlu memilih ulang.
+    if(gid && rid) window.v5RoomSelection={gedungId:gid,ruanganId:rid};
+    else if(gid) window.v5RoomSelection={gedungId:gid,ruanganId:''};
+    else window.v5RoomSelection={gedungId:'',ruanganId:''};
     const inv=rows('inventaris').filter(a=>(!gid||a.gedungId===gid)&&(!rid||a.ruanganId===rid));
     const old=rows('barangruangan').filter(a=>(!gid||a.gedungId===gid)&&(!rid||a.ruanganId===rid));
     const qty=inv.reduce((s,a)=>s+Number(a.jumlah||0),0),val=inv.reduce((s,a)=>s+Number(a.nilai||0),0);
@@ -1242,7 +1247,20 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     else if(current==='kib')document.getElementById('content').innerHTML=v5KibPage();
     else oldRenderV5();
     document.getElementById('pageTitle').textContent=pageName(current);document.getElementById('schoolTop').textContent=db.profile.school;applyTheme();mountYearBar();
-    if(current==='ruangbarang')setTimeout(()=>v5RoomFilter(),0);
+    if(current==='ruangbarang')setTimeout(()=>{
+      const sel=window.v5RoomSelection||{};
+      const gEl=document.getElementById('roomFilterG'),rEl=document.getElementById('roomFilterR');
+      if(gEl && sel.gedungId){
+        gEl.value=sel.gedungId;
+        v5RoomFilter();
+        if(rEl && sel.ruanganId){
+          rEl.value=sel.ruanganId;
+          v5RoomFilter();
+        }
+      }else{
+        v5RoomFilter();
+      }
+    },0);
   };
 
   // Run relational migration before final V5 initialization.
