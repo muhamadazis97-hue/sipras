@@ -654,6 +654,19 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     rows('barangruangan').forEach(a=>{if(!a.kib)a.kib=v5KibFromCategory(a.kategori);});
   }
 
+  function v6LegacyRoomBatchToggleAll(){
+    const boxes=[...document.querySelectorAll('#legacyRoomTargets input[data-room-id]')];
+    const all=boxes.length>0 && boxes.every(x=>x.checked);
+    boxes.forEach(x=>x.checked=!all);
+    const btn=document.getElementById('legacyRoomBatchAllBtn');
+    if(btn)btn.textContent=all?'Pilih Semua':'Batalkan Semua';
+    v6LegacyRoomBatchUpdateCount();
+  }
+  function v6LegacyRoomBatchUpdateCount(){
+    const n=document.querySelectorAll('#legacyRoomTargets input[data-room-id]:checked').length;
+    const el=document.getElementById('legacyRoomBatchCount');
+    if(el)el.textContent=n?`${n} ruangan tambahan dipilih`:'Tidak ada ruangan tambahan dipilih';
+  }
   function v5OpenRoomLegacyItemForm(){
     const gid=document.getElementById('roomFilterG')?.value||'';
     const rid=document.getElementById('roomFilterR')?.value||'';
@@ -661,6 +674,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     if(!rid){alert('Pilih Ruangan terlebih dahulu.');document.getElementById('roomFilterR')?.focus();return;}
     const g=rows('gedung').find(x=>x._id===gid),r=rows('ruangan').find(x=>x._id===rid);
     if(!g||!r||r.gedungId!==gid){alert('Ruangan tidak sesuai dengan Gedung terpilih.');return;}
+    const otherRooms=rows('ruangan').filter(x=>x._id!==rid).sort((a,b)=>String(a.gedungId).localeCompare(String(b.gedungId))||String(a.kode||a.nama).localeCompare(String(b.kode||b.nama)));
     const form=`<form id="legacyRoomItemForm" class="formgrid">
       <div class="field"><label>Kode / Nomor Barang Lama</label><input name="kode" placeholder="Contoh: LAMA-001"></div>
       <div class="field"><label>Nama Barang</label><input name="nama" required placeholder="Contoh: Meja Siswa Lama"></div>
@@ -674,7 +688,21 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
       <div class="field"><label>Nilai / Perkiraan Nilai (Rp)</label><input name="nilai" type="number" min="0" value="0"></div>
       <div class="field"><label>Sumber</label><input name="sumber" placeholder="Sumber/dari pengadaan lama"></div>
       <div class="field full"><label>Gedung</label><input value="${esc(g.kode)} · ${esc(g.nama)}" readonly></div>
-      <div class="field full"><label>Ruangan</label><input value="${esc(r.kode)} · ${esc(r.nama)}" readonly></div>
+      <div class="field full"><label>Ruangan Utama</label><input value="${esc(r.kode)} · ${esc(r.nama)}" readonly></div>
+      <div class="field full">
+        <div class="notice greenbox">
+          <b>Tambahkan juga ke ruangan lain</b><br>
+          Data di bawah akan dibuat sebagai <b>barang terpisah untuk setiap ruangan</b>. Jadi jumlah inventaris akan mengikuti kondisi masing-masing kelas/ruangan, bukan satu barang yang dibagikan bersama.
+          <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button type="button" class="btn smallbtn" id="legacyRoomBatchAllBtn" onclick="v6LegacyRoomBatchToggleAll()">Pilih Semua</button>
+            <span class="small muted" id="legacyRoomBatchCount">Tidak ada ruangan tambahan dipilih</span>
+          </div>
+          <div id="legacyRoomTargets" style="margin-top:10px;max-height:220px;overflow:auto;border:1px solid var(--border,#dfe5ee);border-radius:10px;padding:8px;background:#fff">
+            ${otherRooms.length?otherRooms.map(x=>{const bg=rows('gedung').find(gx=>gx._id===x.gedungId);return `<label style="display:flex;gap:8px;align-items:center;padding:7px 5px;border-bottom:1px solid #edf0f4"><input type="checkbox" data-room-id="${esc(x._id)}" onchange="v6LegacyRoomBatchUpdateCount()"><span>${esc(bg?.kode||'')} · ${esc(bg?.nama||'')} / ${esc(x.kode)} · ${esc(x.nama)}</span></label>`}).join(''):'<div class="small muted">Belum ada ruangan lain.</div>'}
+          </div>
+          <div class="small muted" style="margin-top:8px">Setiap ruangan tambahan akan memperoleh record baru dengan ID sendiri. Perubahan/hapus pada satu ruangan tidak mengubah ruangan lainnya.</div>
+        </div>
+      </div>
       <div class="field full"><label>Keterangan</label><textarea name="catatan" placeholder="Catatan barang lama yang belum masuk inventaris tahun berjalan"></textarea></div>
     </form>`;
     document.getElementById('modalTitle').textContent='Tambah Barang Lama di Ruangan';
@@ -683,8 +711,38 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
     document.getElementById('saveBtn').style.display='';
     document.getElementById('saveBtn').onclick=()=>{
       const f=document.getElementById('legacyRoomItemForm');if(!f.reportValidity())return;
-      const o=Object.fromEntries(new FormData(f));o._id=uid();o.gedungId=gid;o.ruanganId=rid;o.gedungNama=g.nama;o.gedungKode=g.kode;o.ruanganNama=r.nama;o.ruanganKode=r.kode;o.lokasi=r.kode+' · '+r.nama;o.jumlah=Number(o.jumlah||0);o.nilai=Number(o.nilai||0);o.assetStatus='Barang Lama';
-      const a=rows('barangruangan');a.push(o);db.data.barangruangan=a;saveDB();log('Menambahkan barang lama '+o.nama+' pada '+r.nama);closeModal();render();
+      const base=Object.fromEntries(new FormData(f));
+      const targetIds=[rid,...[...document.querySelectorAll('#legacyRoomTargets input[data-room-id]:checked')].map(x=>x.dataset.roomId)];
+      const selectedRooms=targetIds.map(id=>rows('ruangan').find(x=>x._id===id)).filter(Boolean);
+      if(!selectedRooms.length){alert('Ruangan tujuan tidak ditemukan.');return;}
+      const a=rows('barangruangan');
+      const added=[],skipped=[];
+      selectedRooms.forEach((room,idx)=>{
+        const duplicate=a.some(existing=>existing.ruanganId===room._id&&String(existing.nama||'').trim().toLowerCase()===String(base.nama||'').trim().toLowerCase()&&String(existing.kategori||'')===String(base.kategori||'')&&String(existing.merk||'').trim().toLowerCase()===String(base.merk||'').trim().toLowerCase());
+        if(duplicate){skipped.push(room);return;}
+        const item={...base};
+        item._id=uid();
+        item.gedungId=room.gedungId||gid;
+        item.ruanganId=room._id;
+        const roomBuilding=rows('gedung').find(gx=>gx._id===room.gedungId);
+        item.gedungNama=roomBuilding?.nama||g.nama;
+        item.gedungKode=roomBuilding?.kode||g.kode;
+        item.ruanganNama=room.nama;
+        item.ruanganKode=room.kode;
+        item.lokasi=room.kode+' · '+room.nama;
+        item.jumlah=Number(base.jumlah||0);
+        item.nilai=Number(base.nilai||0);
+        item.assetStatus='Barang Lama';
+        item.catatan=String(base.catatan||'');
+        if(idx>0 && item.kode){item.catatan=(item.catatan?item.catatan+' · ':'')+'Salinan barang lama dari input massal';}
+        a.push(item);added.push(room);
+      });
+      if(!added.length){alert('Tidak ada data baru yang ditambahkan. Semua ruangan yang dipilih sudah memiliki barang dengan nama, kategori, dan spesifikasi yang sama.');return;}
+      db.data.barangruangan=a;
+      if(!saveDB())return;
+      log(`Menambahkan barang lama ${base.nama} ke ${added.length} ruangan secara massal`);
+      closeModal();render();
+      alert(`Berhasil menambahkan ${base.nama} sebagai ${added.length} data barang terpisah.${skipped.length?'\n\n'+skipped.length+' ruangan dilewati karena barang yang sama sudah ada.':''}`);
     };
   }
 
