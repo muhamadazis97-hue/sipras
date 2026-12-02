@@ -61,6 +61,66 @@ body.dark .notice{background:#142d45;border-color:#274967;color:#c9dff3}
 .asset-detail{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}.asset-detail .card{height:100%}.kv{display:grid;grid-template-columns:150px 1fr;gap:7px 12px;font-size:12px}.kv div:nth-child(odd){color:var(--muted)}.asset-history{max-height:260px;overflow:auto}.v5-chip{display:inline-flex;align-items:center;padding:4px 8px;border-radius:999px;background:var(--blue2);font-size:10px;font-weight:700}
 @media(max-width:800px){.asset-detail{grid-template-columns:1fr}.kv{grid-template-columns:120px 1fr}}
 @media(max-width:520px){.v5-yearbar{align-items:stretch;flex-direction:column}.v5-yearbar select{width:100%}}
+
+
+/* SIPRAS V6 REVISI 19 — Liquid Glass Profesional, tabel seimbang */
+:root{
+ --navy:#102f50;--blue:#1769aa;--blue2:#eaf3fc;--ink:#1d2b3a;--muted:#64748b;
+ --line:rgba(148,163,184,.22);--bg:#edf3f9;--glass-edge:rgba(255,255,255,.82);
+ --glass-shadow:0 14px 36px rgba(22,49,78,.085)
+}
+body{color:var(--ink);background-color:#edf3f9;background-image:
+ radial-gradient(ellipse at 8% 0%,rgba(165,207,248,.34),transparent 36%),
+ radial-gradient(ellipse at 96% 10%,rgba(198,190,246,.22),transparent 32%),
+ linear-gradient(135deg,#eef4fa 0%,#eaf0f7 52%,#f5f8fc 100%)}
+.sidebar{background:linear-gradient(165deg,rgba(14,43,72,.96),rgba(20,55,88,.91));border-right:1px solid rgba(255,255,255,.16);box-shadow:8px 0 30px rgba(20,43,70,.09)}
+.brand{padding-bottom:18px}.brandmark{border-radius:14px;background:linear-gradient(145deg,#fff,#dcecff);color:#123b63}
+.nav button{padding:10px 12px;border:1px solid transparent;border-radius:11px;color:#c9d9e8}
+.nav button:hover{background:rgba(255,255,255,.09);transform:translateX(2px)}
+.nav button.active{background:linear-gradient(110deg,rgba(91,165,225,.30),rgba(255,255,255,.10));border-color:rgba(193,222,248,.18);color:#fff;box-shadow:inset 3px 0 0 #8ec8f5}
+.topbar{background:rgba(250,253,255,.76);border-bottom:1px solid rgba(255,255,255,.88);box-shadow:0 5px 22px rgba(28,57,88,.045)}
+.content{max-width:1580px;padding-top:25px;padding-bottom:34px}
+.card{background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.92);border-radius:17px;box-shadow:var(--glass-shadow),inset 0 1px 0 rgba(255,255,255,.96)}
+.card:hover{transform:translateY(-1px);box-shadow:0 17px 40px rgba(22,49,78,.105),inset 0 1px 0 #fff}
+.card h3{color:#23384e;letter-spacing:.05px}
+.btn{border:1px solid rgba(145,164,184,.28);background:rgba(255,255,255,.82);color:#31465c;border-radius:10px;box-shadow:0 2px 7px rgba(24,48,74,.035)}
+.btn:hover{background:#f7fbff;border-color:rgba(65,130,185,.35)}
+.btn.primary{background:linear-gradient(135deg,#287fc2,#1764a5);border-color:#287fc2;color:#fff}
+.btn.dark{background:#163d61;color:#fff}
+.search,.field input,.field select,.field textarea,.v5-yearbar select{background:rgba(255,255,255,.88);border:1px solid rgba(143,163,185,.35);border-radius:10px;color:#26384b}
+.toolbar{margin:16px 0 13px;align-items:center}
+.tablewrap{overflow:auto;background:rgba(255,255,255,.88);border:1px solid rgba(151,170,190,.24);border-radius:14px;box-shadow:0 5px 18px rgba(27,54,82,.045);overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#b8c9d9 transparent}
+.data-table{width:100%;min-width:720px;border-collapse:separate;border-spacing:0;table-layout:auto}
+.data-table th,.data-table td{padding:11px 13px;font-size:12px;line-height:1.45;vertical-align:middle;border-bottom:1px solid rgba(148,163,184,.17);text-align:left;word-break:normal;overflow-wrap:break-word}
+.data-table th{position:sticky;top:0;z-index:2;background:rgba(232,241,250,.97);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#40566d;font-size:11px;font-weight:750;letter-spacing:.18px;white-space:nowrap;border-bottom:1px solid rgba(129,157,184,.28)}
+.data-table td{background:rgba(255,255,255,.72);color:#34465a}
+.data-table tbody tr:nth-child(even) td{background:rgba(246,249,253,.86)}
+.data-table tbody tr:hover td{background:rgba(222,239,253,.78)}
+.data-table tr:last-child td{border-bottom:0}
+.data-table .col-compact{white-space:nowrap;overflow-wrap:normal;min-width:72px}
+.data-table .col-code{white-space:nowrap;overflow-wrap:normal;min-width:105px;font-variant-numeric:tabular-nums}
+.data-table .col-date{white-space:nowrap;min-width:105px;font-variant-numeric:tabular-nums}
+.data-table .col-number{text-align:right;white-space:nowrap;min-width:88px;font-variant-numeric:tabular-nums}
+.data-table th.col-number{text-align:right}
+.data-table .col-long{min-width:170px;max-width:330px;white-space:normal;overflow-wrap:anywhere}
+.data-table .col-action{white-space:nowrap;min-width:100px}
+.data-table .col-status{white-space:nowrap;min-width:105px}
+.data-table td .btn{margin:2px 2px 2px 0}
+.data-table .pill{white-space:nowrap}
+.empty{padding:34px 18px!important;color:#718096!important;text-align:center!important}
+.modulehead{margin-bottom:8px}.modulehead h1{color:#1d3852}.modulehead h3{margin-bottom:5px}
+.notice{border-radius:12px}.modalbox{background:rgba(250,253,255,.96);border:1px solid rgba(255,255,255,.9);border-radius:18px}
+.pill{padding:4px 9px;font-size:10px;letter-spacing:.1px}
+body.dark{background-image:radial-gradient(ellipse at 12% 5%,#173554 0,transparent 34%),linear-gradient(135deg,#0d1724,#101c2a 55%,#0b1420)}
+body.dark .data-table th{background:rgba(35,53,72,.98);color:#d5e2ef;border-color:rgba(255,255,255,.09)}
+body.dark .data-table td{background:rgba(20,32,47,.90);color:#d3deea;border-color:rgba(255,255,255,.075)}
+body.dark .data-table tbody tr:nth-child(even) td{background:rgba(25,39,55,.94)}
+body.dark .data-table tbody tr:hover td{background:rgba(37,66,91,.96)}
+body.dark .card h3,body.dark .modulehead h1{color:#e5edf6}
+@media(max-width:900px){.content{padding-left:18px;padding-right:18px}}
+@media(max-width:700px){.content{padding:16px 12px 28px}.topbar{padding:0 13px}.tablewrap{border-radius:12px}.data-table th,.data-table td{padding:10px 11px;font-size:11px}.card{border-radius:15px}.sidebar{box-shadow:14px 0 38px rgba(10,28,48,.25)}}
+@media(prefers-reduced-transparency:reduce){.sidebar,.topbar,.card,.tablewrap,.modalbox,.data-table th{backdrop-filter:none;-webkit-backdrop-filter:none}.card,.tablewrap{background:#fff}}
+
 </style>
 </head>
 <body>
@@ -168,7 +228,35 @@ function modulePage(key){let m=modules[key];if(!m)return dashboard();let data=ro
 function syncAssetFields(sel){let f=sel.closest('form'),a=rows('inventaris').find(x=>x._id===sel.value);if(!a)return;let map=linkedModules[editing.key]?.fields||{};Object.entries(map).forEach(([target,source])=>{let el=f.elements[target];if(el)el.value=a[source]??''})}
 
 function showAssetQR(i){let r=rows('inventaris')[i];if(!r)return;let code=r.kode||('SIPRAS-'+(i+1));let payload=['SIPRAS V6 INVENTARIS', 'ID: '+(r._id||''), 'Kode: '+code, 'Barang: '+(r.nama||'-'), 'Lokasi: '+(r.lokasi||'-'), 'Kondisi: '+(r.kondisi||'-')].join('\n');document.getElementById('modalTitle').textContent='QR Code Inventaris';document.getElementById('modalBody').innerHTML=`<div style="text-align:center;padding:12px"><div id="assetQr" style="display:inline-block;background:white;padding:12px;border-radius:12px"></div><h3>${esc(r.nama||'Barang')}</h3><p class="muted">Kode: <b>${esc(code)}</b> · ${esc(r.lokasi||'Lokasi belum diisi')}</p><p class="small muted">Pindai QR untuk membaca identitas barang. QR berisi kode dan ringkasan aset, bukan akses ke data pribadi aplikasi.</p><button class="btn primary" onclick="printAssetQR()">Cetak QR</button></div>`;document.getElementById('saveBtn').style.display='none';document.getElementById('modal').classList.add('show');if(window.QRCode){new QRCode(document.getElementById('assetQr'),{text:payload,width:210,height:210,correctLevel:QRCode.CorrectLevel.M})}else{document.getElementById('assetQr').innerHTML='<p>Generator QR belum termuat. Periksa koneksi internet lalu buka ulang aplikasi.</p><code>'+esc(code)+'</code>'}}
-function printAssetQR(){let box=document.getElementById('assetQr'),canvas=box&&box.querySelector('canvas'),img=box&&box.querySelector('img'),src=canvas?canvas.toDataURL('image/png'):(img?img.src:'');if(!src){alert('QR belum tersedia untuk dicetak.');return}let w=window.open('','_blank','width=520,height=620');if(!w){alert('Izinkan pop-up browser untuk mencetak QR.');return}let title=document.getElementById('modalBody').querySelector('h3')?.textContent||'Inventaris';let code=document.getElementById('modalBody').querySelector('b')?.textContent||'';w.document.write('<!doctype html><html><head><title>QR '+esc(title)+'</title><style>body{font-family:Arial;text-align:center;padding:35px}img{width:260px;height:260px}h2{font-size:20px}p{color:#555}</style></head><body><h2>SIPRAS — QR INVENTARIS</h2><img src="'+src+'"><h2>'+esc(title)+'</h2><p>Kode Inventaris: '+esc(code)+'</p><script>window.onload=()=>window.print()<\/script></body></html>');w.document.close()}
+function printAssetQR(){let box=document.getElementById('assetQr'),canvas=box&&box.querySelector('canvas'),img=box&&box.querySelector('img'),src=canvas?canvas.toDataURL('image/png'):(img?img.src:'');if(!src){alert('QR belum tersedia untuk dicetak.');return}let w=window.open('','_blank','width=520,height=620');if(!w){alert('Izinkan pop-up browser untuk mencetak QR.');return}let title=document.getElementById('modalBody').querySelector('h3')?.textContent||'Inventaris';let code=document.getElementById('modalBody').querySelector('b')?.textContent||'';w.document.write('<!doctype html><html><head><title>QR '+esc(title)+'</title><style>body{font-family:Arial;text-align:center;padding:35px}img{width:260px;height:260px}h2{font-size:20px}p{color:#555}</style></head><body><h2>SIPRAS — QR INVENTARIS</h2><img src="'+src+'"><h2>'+esc(title)+'</h2><p>Kode Inventaris: '+esc(code)+'</p><script>window.onload=()=>window.print()<\/script>
+<script>
+/* Penyesuaian lebar kolom berdasarkan judul kolom; tidak mengubah data atau proses aplikasi. */
+(function(){
+ const compact=/^(no\.?|nomor|tahun|kode|tanggal|tgl\.?|satuan|aksi|status|kondisi|jenis|sumber|jumlah|luas\s*\(?.*|kapasitas|progres\s*\(%\))$/i;
+ const code=/kode|n\.?\s*register|nomor\s*(sertifikat|dokumen|surat|transaksi)/i;
+ const date=/tanggal|tgl\.?|mulai|selesai|target/i;
+ const number=/jumlah|nilai|harga|saldo|volume|total|kapasitas|stok|luas|panjang|lebar|masuk|keluar|progres|biaya|rupiah/i;
+ const long=/nama|uraian|keterangan|spesifikasi|keperluan|catatan|alamat|deskripsi|pelaksana|penerima|gedung|ruangan|lokasi|barang|kegiatan|peruntukan/i;
+ function classifyTables(root){
+  const scope=root||document;const tables=new Set(scope.querySelectorAll?scope.querySelectorAll('table.data-table'):[]);const own=scope.closest?.('table.data-table');if(own)tables.add(own);tables.forEach(table=>{
+   const head=table.tHead?.rows?.[0];if(!head)return;
+   const count=head.cells.length;
+   table.style.minWidth=count>=10?'980px':count>=8?'820px':count>=6?'740px':'620px';
+   Array.from(head.cells).forEach((th,index)=>{
+    const label=(th.textContent||'').trim().replace(/\s+/g,' ');
+    const cls=code.test(label)?'col-code':date.test(label)?'col-date':number.test(label)?'col-number':/aksi|tindakan/i.test(label)?'col-action':compact.test(label)?'col-compact':long.test(label)?'col-long':'';
+    if(cls){th.classList.add(cls);Array.from(table.rows).slice(1).forEach(row=>{if(row.cells[index])row.cells[index].classList.add(cls)});}
+   });
+  });
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>classifyTables());else classifyTables();
+ const observer=new MutationObserver(records=>{for(const record of records){if(record.addedNodes.length){classifyTables(record.target.nodeType===1?record.target:record.target.parentElement);}}});
+ observer.observe(document.body,{childList:true,subtree:true});
+ window.addEventListener('beforeprint',()=>classifyTables());
+})();
+</script>
+
+</body></html>');w.document.close()}
 function cell(v,k){if(v===undefined||v===null||v==='')return '<span class="muted">—</span>';if(k==='nilai'||k==='biaya'||k==='harga'||k==='total'||k==='anggaran'||k==='realisasi')return esc(rupiah(v));if(k==='kondisi'||k==='status'){let c=/Baik|Selesai|Disetujui|Dikembalikan|Aktif/.test(v)?'good':/Berat|Darurat|Terlambat|Ditolak/.test(v)?'bad':'warn';return `<span class="pill ${c}">${esc(v)}</span>`}return esc(v)}
 function openForm(key,index=null){let m=modules[key],r=index===null?{}:rows(key)[index];editing={key,index};document.getElementById('modalTitle').textContent=(index===null?'Tambah ':'Edit ')+m.title;let relation=linkedModules[key],relationHTML=relation?`<div class="field full"><label>${relation.label}</label><select name="assetId" onchange="syncAssetFields(this)"><option value="">${key==='kerusakan'||key==='pemeliharaan'?'Tidak ditautkan / pilih aset':'Pilih aset inventaris...'}</option>${rows('inventaris').map(a=>`<option value="${esc(a._id)}" ${r.assetId===a._id?'selected':''}>${esc(assetLabel(a))}</option>`).join('')}</select><small class="muted">Jika aset dipilih, informasi terkait akan diisikan dari data induk inventaris. Periksa kembali sebelum menyimpan.</small></div>`:'';document.getElementById('modalBody').innerHTML=`<form id="recordForm" class="formgrid">${relationHTML}${m.fields.map(f=>{let [id,label,type,opts]=f,val=r[id]??'';return `<div class="field ${type==='textarea'?'full':''}"><label>${label}</label>${type==='select'?`<select name="${id}"><option value="">Pilih...</option>${opts.map(o=>`<option ${val===o?'selected':''}>${o}</option>`).join('')}</select>`:type==='textarea'?`<textarea name="${id}">${esc(val)}</textarea>`:`<input name="${id}" type="${type}" value="${esc(val)}" ${id==='nama'||id==='program'||id==='barang'?'required':''}>`}</div>`}).join('')}<div class="field full"><label>Tautan Dokumentasi Google Drive</label><input name="driveUrl" id="driveUrl" type="url" placeholder="https://drive.google.com/..." value="${esc(r.driveUrl||'')}"><small class="muted">Tempel tautan foto, folder dokumentasi, nota, faktur, atau PDF. Pastikan izin berbagi Drive sudah sesuai.</small></div><div class="field full"><label>Keterangan Tautan</label><input name="driveLabel" type="text" placeholder="Contoh: Foto kondisi awal / Nota pembelian / BA perbaikan" value="${esc(r.driveLabel||'')}"></div></form>`;document.getElementById('saveBtn').style.display='';document.getElementById('modal').classList.add('show');document.getElementById('saveBtn').onclick=saveRecord}
 
