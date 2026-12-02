@@ -1425,5 +1425,54 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
 migrateRecords();
 render();
 
+/* SIPRAS V7.3 FINAL FIX */
+(function(){
+  function openRoomItem(){
+    const gid=document.getElementById('roomFilterG')?.value||'', rid=document.getElementById('roomFilterR')?.value||'';
+    if(!gid){alert('Pilih Gedung terlebih dahulu.');return} if(!rid){alert('Pilih Ruangan terlebih dahulu.');return}
+    const g=rows('gedung').find(x=>x._id===gid),r=rows('ruangan').find(x=>x._id===rid);if(!g||!r||r.gedungId!==gid){alert('Ruangan tidak sesuai dengan Gedung yang dipilih.');return}
+    const modal=document.getElementById('modal'),body=document.getElementById('modalBody'),title=document.getElementById('modalTitle'),save=document.getElementById('saveBtn');
+    if(!modal||!body||!title||!save){alert('Formulir SIPRAS tidak tersedia. Muat ulang halaman.');return}
+    title.textContent='Tambah Barang per Ruangan';
+    body.innerHTML=`<form id="v73RoomForm" class="formgrid"><div class="field full"><div class="notice greenbox"><b>Tambah Barang per Ruangan</b><br>Data langsung terhubung dengan Gedung dan Ruangan yang dipilih.</div></div>
+      <div class="field full"><label>Jenis Pencatatan</label><select name="jenisPencatatan" id="v73Type"><option value="aset">Aset / Barang Modal</option><option value="nonmodal">Barang Non-Modal / Persediaan</option></select></div>
+      <div class="field"><label>Kode / Nomor Barang</label><input name="kode"></div><div class="field"><label>Nama Barang</label><input name="nama" required></div>
+      <div class="field"><label>Kategori</label><select name="kategori">${V5_CATEGORY_OPTIONS.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select></div>
+      <div class="field" id="v73Kib"><label>Kelompok KIB</label><select name="kib">${V5_KIB_OPTIONS.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select></div>
+      <div class="field"><label>Merek / Spesifikasi</label><input name="merk"></div><div class="field"><label>Jumlah</label><input name="jumlah" type="number" min="0" value="1" required></div>
+      <div class="field"><label>Satuan</label><input name="satuan" value="unit"></div><div class="field"><label>Tahun</label><input name="tahun" type="number" min="1900" max="2100" value="${db.years?.activeYear||db.profile?.year||new Date().getFullYear()}"></div>
+      <div class="field"><label>Kondisi</label><select name="kondisi"><option>Baik</option><option>Rusak Ringan</option><option>Rusak Berat</option></select></div><div class="field"><label>Nilai / Perkiraan Nilai (Rp)</label><input name="nilai" type="number" min="0" value="0"></div>
+      <div class="field"><label>Sumber</label><input name="sumber"></div><div class="field full"><label>Gedung</label><input value="${esc(g.kode||'')} · ${esc(g.nama||'')}" readonly></div>
+      <div class="field full"><label>Ruangan</label><input value="${esc(r.kode||'')} · ${esc(r.nama||'')}" readonly></div><div class="field full"><label>Lokasi</label><input value="${esc((g.kode||g.nama||'')+' · '+(g.nama||'')+' / '+(r.kode||r.nama||'')+' · '+(r.nama||''))}" readonly></div>
+      <div class="field full"><label>Keterangan</label><textarea name="catatan"></textarea></div></form>`;
+    const f=document.getElementById('v73RoomForm'),type=f.elements.jenisPencatatan;
+    function sync(){const n=type.value==='nonmodal';document.getElementById('v73Kib').style.display=n?'none':'';if(n)f.elements.kib.value='';}
+    type.addEventListener('change',sync);f.elements.kategori.addEventListener('change',()=>{if(type.value==='aset'&&V5_CATEGORY_KIB_MAP[f.elements.kategori.value])f.elements.kib.value=V5_CATEGORY_KIB_MAP[f.elements.kategori.value]});sync();
+    modal.classList.add('show');save.style.display='';save.onclick=()=>{if(!f.reportValidity())return;const o=Object.fromEntries(new FormData(f));const rec={...o,_id:uid(),jenisPencatatan:o.jenisPencatatan,assetStatus:o.jenisPencatatan==='nonmodal'?'Non-Modal':'Barang Lama',gedungId:g._id,gedungNama:g.nama,gedungKode:g.kode,ruanganId:r._id,ruanganNama:r.nama,ruanganKode:r.kode,lokasi:(g.kode||g.nama||'')+' · '+(g.nama||'')+' / '+(r.kode||r.nama||'')+' · '+(r.nama||''),jumlah:Number(o.jumlah||0),nilai:Number(o.nilai||0),tahun:Number(o.tahun||db.years.activeYear||new Date().getFullYear()),kib:o.jenisPencatatan==='nonmodal'?'':o.kib};const a=rows('barangruangan');a.push(rec);db.data.barangruangan=a;saveDB();log('Menambahkan '+(rec.jenisPencatatan==='nonmodal'?'barang non-modal ':'aset/barang modal ')+rec.nama+' ke '+g.nama+' / '+r.nama);closeModal();render()};
+  }
+  window.v5OpenRoomLegacyItemForm=openRoomItem;
+
+  function openNonModal(index=null){
+    const data=rows('barangruangan').filter(isNonModal),old=index===null?{}:data[index]||{},gs=rows('gedung'),rs=rows('ruangan'),oldGid=old.gedungId||rs.find(r=>r._id===old.ruanganId)?.gedungId||'';
+    const modal=document.getElementById('modal'),body=document.getElementById('modalBody'),title=document.getElementById('modalTitle'),save=document.getElementById('saveBtn');if(!modal||!body||!title||!save){alert('Formulir SIPRAS tidak tersedia. Muat ulang halaman.');return}
+    const go=gs.map(g=>`<option value="${esc(g._id)}" ${oldGid===g._id?'selected':''}>${esc(g.kode||'')} · ${esc(g.nama||'')}</option>`).join('');
+    const ro=rs.filter(r=>r.gedungId===oldGid).map(r=>`<option value="${esc(r._id)}" ${old.ruanganId===r._id?'selected':''}>${esc(r.kode||'')} · ${esc(r.nama||'')}</option>`).join('');
+    title.textContent=index===null?'Tambah Barang Non-Modal / Persediaan':'Edit Barang Non-Modal / Persediaan';
+    body.innerHTML=`<form id="v73NMForm" class="formgrid"><div class="field full"><div class="notice greenbox"><b>Barang Non-Modal / Persediaan</b><br>Tidak masuk KIB A–F. Lokasi penyimpanan terhubung ke Master Gedung dan Master Ruangan.</div></div>
+      <div class="field"><label>Gedung Penyimpanan</label><select name="gedungId" id="v73NMG" required><option value="">Pilih Gedung...</option>${go}</select></div>
+      <div class="field"><label>Ruangan Penyimpanan</label><select name="ruanganId" id="v73NMR" required ${oldGid?'':'disabled'}><option value="">${oldGid?'Pilih Ruangan...':'Pilih Gedung terlebih dahulu...'}</option>${ro}</select></div>
+      <div class="field full"><label>Lokasi Penyimpanan</label><input id="v73NML" readonly><small id="v73NMNote" class="muted"></small></div>
+      <div class="field"><label>Kode / Nomor</label><input name="kode" value="${esc(old.kode||'')}"></div><div class="field"><label>Nama Barang</label><input name="nama" value="${esc(old.nama||'')}" required></div>
+      <div class="field"><label>Kategori</label><select name="kategori">${NONMODAL_CATS.map(x=>`<option ${old.kategori===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div class="field"><label>Jumlah</label><input name="jumlah" type="number" min="0" value="${esc(old.jumlah??1)}" required></div>
+      <div class="field"><label>Satuan</label><input name="satuan" value="${esc(old.satuan||'unit')}"></div><div class="field"><label>Tahun</label><input name="tahun" type="number" min="1900" max="2100" value="${esc(old.tahun||db.years?.activeYear||new Date().getFullYear())}"></div>
+      <div class="field"><label>Kondisi</label><select name="kondisi">${['Baik','Rusak Ringan','Rusak Berat'].map(x=>`<option ${old.kondisi===x?'selected':''}>${x}</option>`).join('')}</select></div><div class="field"><label>Sumber</label><input name="sumber" value="${esc(old.sumber||'')}"></div>
+      <div class="field full"><label>Keterangan</label><textarea name="catatan">${esc(old.catatan||'')}</textarea></div></form>`;
+    const f=document.getElementById('v73NMForm'),gsel=f.elements.gedungId,rsel=f.elements.ruanganId,loc=document.getElementById('v73NML'),note=document.getElementById('v73NMNote');
+    function sync(){const gid=gsel.value,prev=rsel.value,g=gs.find(x=>x._id===gid),rooms=rs.filter(r=>r.gedungId===gid);rsel.innerHTML='<option value="">'+(gid?'Pilih Ruangan...':'Pilih Gedung terlebih dahulu...')+'</option>'+rooms.map(r=>`<option value="${esc(r._id)}">${esc(r.kode||'')} · ${esc(r.nama||'')}</option>`).join('');rsel.disabled=!gid||!rooms.length;if(rooms.some(r=>r._id===prev))rsel.value=prev;else if(rooms.length===1)rsel.value=rooms[0]._id;const r=rooms.find(x=>x._id===rsel.value);if(g&&r){loc.value=(g.kode||g.nama||'')+' · '+(g.nama||'')+' / '+(r.kode||r.nama||'')+' · '+(r.nama||'');note.textContent='Lokasi terhubung ke Master Gedung dan Master Ruangan.'}else if(g){loc.value=(g.kode||g.nama||'')+' · '+(g.nama||'')+' / —';note.textContent=rooms.length?'Pilih Ruangan Penyimpanan.':'Gedung ini belum memiliki Ruangan.'}else{loc.value='';note.textContent='Pilih Gedung terlebih dahulu.'}}
+    gsel.addEventListener('change',sync);rsel.addEventListener('change',sync);sync();modal.classList.add('show');save.style.display='';save.onclick=()=>{if(!f.reportValidity())return;const o=Object.fromEntries(new FormData(f)),g=gs.find(x=>x._id===o.gedungId),r=rs.find(x=>x._id===o.ruanganId);if(!g){alert('Gedung Penyimpanan wajib dipilih.');return}if(!r||r.gedungId!==g._id){alert('Ruangan Penyimpanan tidak sesuai dengan Gedung yang dipilih.');return}const rec={...old,...o,_id:old._id||uid(),jenisPencatatan:'nonmodal',assetStatus:'Non-Modal',kib:'',gedungId:g._id,gedungNama:g.nama,gedungKode:g.kode,ruanganId:r._id,ruanganNama:r.nama,ruanganKode:r.kode,lokasi:(g.kode||g.nama||'')+' · '+(g.nama||'')+' / '+(r.kode||r.nama||'')+' · '+(r.nama||''),jumlah:Number(o.jumlah||0),tahun:Number(o.tahun||db.years?.activeYear||new Date().getFullYear())};const a=rows('barangruangan'),pos=old._id?a.findIndex(x=>x._id===old._id):-1;if(pos<0)a.push(rec);else a[pos]=rec;db.data.barangruangan=a;saveDB();log((index===null?'Menambahkan':'Memperbarui')+' barang non-modal '+rec.nama+' di '+g.nama+' / '+r.nama);closeModal();render()};
+  }
+  window.v7OpenNonModal=openNonModal;
+})();
+
 </script>
 </body></html>
