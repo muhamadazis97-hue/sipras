@@ -1745,5 +1745,106 @@ render();
   render=function(){v14BaseRender();if(current==='dashboard')document.getElementById('content').innerHTML=v14Dashboard()};
 })();
 
+/* SIPRAS V6 REVISI 16 — KIB C tersinkron Master Gedung + input manual KIB A/D/F */
+(function(){
+  const KIB_A='A - Tanah', KIB_C='C - Gedung dan Bangunan', KIB_D='D - Jalan, Irigasi dan Jaringan', KIB_F='F - Konstruksi Dalam Pengerjaan';
+  db.data.kibManual=Array.isArray(db.data.kibManual)?db.data.kibManual:[];
+  const esc16=x=>typeof esc==='function'?esc(x??''):String(x??'');
+  const money16=x=>typeof rupiah==='function'?rupiah(Number(x||0)):Number(x||0).toLocaleString('id-ID');
+  const fields16={
+    [KIB_A]:[
+      ['kode','Nomor Register / Kode Tanah','text'],['nama','Nama / Peruntukan Tanah','text'],['lokasi','Alamat / Lokasi Tanah','text'],['luas','Luas Tanah (m²)','number'],['statusHak','Status Hak Tanah','text'],['nomorSertifikat','Nomor Sertifikat / Dokumen','text'],['tanggal','Tanggal Perolehan','date'],['nilai','Nilai Perolehan (Rp)','number'],['tahunInventaris','Tahun Perolehan','number'],['catatan','Keterangan','textarea']
+    ],
+    [KIB_D]:[
+      ['kode','Nomor Register / Kode','text'],['nama','Nama Jalan / Irigasi / Jaringan','text'],['jenisPrasarana','Jenis Prasarana','text'],['lokasi','Lokasi','text'],['panjang','Panjang','number'],['lebar','Lebar','number'],['tanggal','Tanggal Perolehan','date'],['nilai','Nilai Perolehan (Rp)','number'],['kondisi','Kondisi','select',['Baik','Rusak Ringan','Rusak Berat']],['tahunInventaris','Tahun Perolehan','number'],['catatan','Keterangan','textarea']
+    ],
+    [KIB_F]:[
+      ['kode','Nomor Register / Kode Proyek','text'],['nama','Nama Kegiatan / Konstruksi','text'],['lokasi','Lokasi Pekerjaan','text'],['pelaksana','Pelaksana / Kontraktor','text'],['tanggalMulai','Tanggal Mulai','date'],['targetSelesai','Target Selesai','date'],['progres','Progres Pekerjaan (%)','number'],['nilai','Nilai Kontrak / Anggaran (Rp)','number'],['tahunInventaris','Tahun Anggaran','number'],['catatan','Keterangan','textarea']
+    ]
+  };
+  const title16=k=>k===KIB_A?'KIB A — Tanah':k===KIB_D?'KIB D — Jalan, Irigasi dan Jaringan':'KIB F — Konstruksi Dalam Pengerjaan';
+  const manualRows16=k=>db.data.kibManual.filter(x=>{if(x.jenis!==k||x.status==='Dihapuskan')return false;const mode=window.v5KibFilterMode||'active',active=Number(db.years?.activeYear||db.profile?.year||new Date().getFullYear()),selected=Number(window.v5KibFilterYear||active),year=Number(x.tahunInventaris||active);return mode==='all'||(mode==='year'?year===selected:year===active);});
+  function inventoryScope16(mode='active',selected=null){const active=Number(db.years?.activeYear||db.profile?.year||new Date().getFullYear()),year=Number(selected||active),out=[],seen=new Set();const kibOf=a=>a.kib||({'Tanah':KIB_A,'Bangunan':KIB_C,'Buku/Perpustakaan':'E - Aset Tetap Lainnya','Peralatan dan Mesin':'B - Peralatan dan Mesin','Mebel':'B - Peralatan dan Mesin','Elektronik':'B - Peralatan dan Mesin','Peralatan Laboratorium':'B - Peralatan dan Mesin'})[a.kategori]||'B - Peralatan dan Mesin';const add=(a,source,y)=>{if(!a||a.assetStatus==='Dihapuskan')return;const id=a.assetId||a._id||`${source}-${a.kode||a.nama}-${y}`;if(seen.has(id))return;seen.add(id);const iy=Number(a.tahunPerolehan||a.tahunInventaris||a.tahun||y||active);if(mode==='year'&&iy!==year)return;if(mode==='active'&&iy!==active&&source!=='barangruangan')return;out.push({...a,kib:kibOf(a),_source:source,_inventoryYear:iy});};if(mode==='all'){Object.keys(db.years?.years||{}).sort((a,b)=>Number(a)-Number(b)).forEach(y=>(db.years.years[y]||[]).forEach(a=>add(a,'inventaris',Number(y))));rows('inventaris').forEach(a=>add(a,'inventaris',active));}else{const src=mode==='year'&&year!==active?(db.years?.years?.[year]||[]):rows('inventaris');src.forEach(a=>add(a,'inventaris',year));}rows('barangruangan').forEach(a=>add(a,'barangruangan',a.tahun||active));return out;}
+  function openManual16(k,id=null){
+    if(!fields16[k])return;
+    const old=id?db.data.kibManual.find(x=>x._id===id):null;
+    const flds=fields16[k];
+    document.getElementById('modalTitle').textContent=(old?'Edit ':'Tambah Data Manual ')+title16(k);
+    document.getElementById('modalBody').innerHTML=`<form id="kibManual16Form" class="formgrid">${flds.map(([n,l,t,opts])=>{
+      const val=old?.[n]??(n==='tahunInventaris'?db.years.activeYear:'');
+      if(t==='textarea')return `<div class="field full"><label>${l}</label><textarea name="${n}">${esc16(val)}</textarea></div>`;
+      if(t==='select')return `<div class="field"><label>${l}</label><select name="${n}">${opts.map(o=>`<option ${val===o?'selected':''}>${o}</option>`).join('')}</select></div>`;
+      return `<div class="field"><label>${l}</label><input name="${n}" type="${t}" value="${esc16(val)}" ${['nama','kode'].includes(n)?'required':''} ${t==='number'?'min="0"':''}></div>`;
+    }).join('')}</form>`;
+    document.getElementById('modal').classList.add('show');document.getElementById('saveBtn').style.display='';
+    document.getElementById('saveBtn').onclick=()=>{
+      const form=document.getElementById('kibManual16Form');if(!form.reportValidity())return;
+      const obj=Object.fromEntries(new FormData(form));obj._id=old?old._id:uid();obj.jenis=k;obj.nilai=Number(obj.nilai||0);obj.tahunInventaris=Number(obj.tahunInventaris||db.years.activeYear);obj._manual=true;obj.status='Aktif';
+      if(obj.progres!=='')obj.progres=Math.max(0,Math.min(100,Number(obj.progres||0)));
+      const ix=db.data.kibManual.findIndex(x=>x._id===obj._id);if(ix<0)db.data.kibManual.push(obj);else db.data.kibManual[ix]=obj;
+      saveDB();log((old?'Memperbarui':'Menambahkan')+' data manual '+k+' '+obj.nama);closeModal();render();
+    };
+  }
+  window.v16OpenManualKib=openManual16;
+  window.v16DeleteManualKib=function(id){const x=db.data.kibManual.find(a=>a._id===id);if(!x)return;if(confirm('Hapus data KIB manual “'+(x.nama||'')+'”?')){db.data.kibManual=db.data.kibManual.filter(a=>a._id!==id);saveDB();log('Menghapus data manual KIB '+x.jenis);render();}};
+  function manualCard16(k,desc){
+    const arr=manualRows16(k),fs=fields16[k];
+    const extra=k===KIB_A?['Luas Tanah (m²)','Status Hak','Nomor Sertifikat']:k===KIB_D?['Jenis','Panjang','Lebar']:['Pelaksana','Progres','Target Selesai'];
+    const keys=k===KIB_A?['luas','statusHak','nomorSertifikat']:k===KIB_D?['jenisPrasarana','panjang','lebar']:['pelaksana','progres','targetSelesai'];
+    return `<section class="card" style="margin:14px 0"><div class="modulehead"><div><h3>${title16(k)} <span class="pill good">${arr.length} data</span></h3><p class="small muted">${desc} Data diinput manual dan tersimpan terpisah dari Inventaris Barang.</p></div><button class="btn primary smallbtn" onclick="v16OpenManualKib('${k}')">＋ Tambah Data Manual</button></div><div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th><th>Tahun</th><th>Kode</th><th>Nama / Uraian</th><th>Lokasi</th>${extra.map(x=>`<th>${x}</th>`).join('')}<th>Nilai (Rp)</th><th>Aksi</th></tr></thead><tbody>${arr.length?arr.map((x,i)=>`<tr><td>${i+1}</td><td>${esc16(x.tahunInventaris)}</td><td>${esc16(x.kode)}</td><td>${esc16(x.nama)}</td><td>${esc16(x.lokasi||'—')}</td>${keys.map(key=>`<td>${esc16(x[key]??'—')}${key==='progres'&&x[key]!==''?'%':''}</td>`).join('')}<td>${esc16(money16(x.nilai))}</td><td><button class="btn smallbtn" onclick="v16OpenManualKib('${k}','${x._id}')">Edit</button> <button class="btn smallbtn danger" onclick="v16DeleteManualKib('${x._id}')">Hapus</button></td></tr>`).join(''):`<tr><td colspan="${8+extra.length}" class="empty">Belum ada data manual pada ${title16(k)}.</td></tr>`}</tbody></table></div></section>`;
+  }
+  function kibC16(){
+    const buildings=rows('gedung');
+    return `<section class="card" style="margin:14px 0"><div class="modulehead"><div><h3>KIB C — Gedung dan Bangunan <span class="pill good">${buildings.length} gedung/bangunan</span></h3><p class="small muted">Data KIB C tersinkron langsung dari Master Gedung. Tambah, ubah, atau hapus data gedung melalui menu Master Gedung agar perubahan otomatis tampil di sini.</p></div><button class="btn primary smallbtn" onclick="navigate('gedung')">Kelola Master Gedung</button></div><div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th><th>Kode</th><th>Nama Gedung / Bangunan</th><th>Lokasi</th><th>Luas (m²)</th><th>Tahun Perolehan</th><th>Nilai Perolehan (Rp)</th><th>Kondisi</th><th>Jumlah Ruangan</th><th>Aksi</th></tr></thead><tbody>${buildings.length?buildings.map((g,i)=>`<tr><td>${i+1}</td><td>${esc16(g.kode||'—')}</td><td>${esc16(g.nama||'')}</td><td>${esc16(g.lokasi||'—')}</td><td>${esc16(g.luas||'—')}</td><td>${esc16(g.tahunPerolehan||'—')}</td><td>${esc16(money16(g.nilaiPerolehan||0))}</td><td>${esc16(g.kondisiBangunan||'Belum Dinilai')}</td><td>${rows('ruangan').filter(r=>r.gedungId===g._id).length}</td><td><button class="btn smallbtn" onclick="navigate('gedung')">Edit di Master</button></td></tr>`).join(''):`<tr><td colspan="10" class="empty">Belum ada gedung. Tambahkan melalui Master Gedung.</td></tr>`}</tbody></table></div></section>`;
+  }
+  const oldKibRender=render;
+  function kibPage16(){
+    const mode=window.v5KibFilterMode||'active',selected=Number(window.v5KibFilterYear||db.years.activeYear);
+    const base=inventoryScope16(mode,selected);
+    const bGroup=base.filter(x=>x.kib==='B - Peralatan dan Mesin'),eGroup=base.filter(x=>x.kib==='E - Aset Tetap Lainnya');
+    const simpleCard=(k,title,arr)=>`<section class="card" style="margin:14px 0"><div class="modulehead"><div><h3>${title} <span class="pill good">${arr.length} aset</span></h3></div></div><div class="tablewrap"><table class="data-table"><thead><tr><th>No.</th><th>Tahun</th><th>Kode</th><th>Nama / Spesifikasi</th><th>Lokasi</th><th>Jumlah</th><th>Kondisi</th><th>Nilai (Rp)</th></tr></thead><tbody>${arr.length?arr.map((a,i)=>`<tr><td>${i+1}</td><td>${esc16(a._inventoryYear)}</td><td>${esc16(a.kode)}</td><td>${esc16(a.nama)}</td><td>${esc16(a.gedungNama||'')} ${esc16(a.ruanganNama||a.lokasi||'')}</td><td>${esc16(a.jumlah||0)} ${esc16(a.satuan||'')}</td><td>${esc16(a.kondisi||'')}</td><td>${esc16(money16(a.nilai))}</td></tr>`).join(''):`<tr><td colspan="8" class="empty">Belum ada data.</td></tr>`}</tbody></table></div></section>`;
+    return `<div class="modulehead"><div><h1>Kartu Inventaris Barang (KIB)</h1><div class="muted">KIB C mengikuti Master Gedung. KIB A, D, dan F dapat ditambahkan secara manual dari menu ini.</div></div><div class="quick"><button class="btn primary" onclick="v16ExportKib()">⇩ Ekspor Excel KIB</button><button class="btn" onclick="window.print()">🖨 Cetak KIB</button></div></div>
+    <div class="card" style="margin:14px 0"><div class="formgrid"><div class="field"><label>Tampilan KIB</label><select onchange="v5SetKibFilter(this.value)"><option value="active" ${mode==='active'?'selected':''}>Tahun berjalan (${db.years.activeYear})</option><option value="year" ${mode==='year'?'selected':''}>Tahun tertentu</option><option value="all" ${mode==='all'?'selected':''}>Semua barang / semua tahun</option></select></div><div class="field" style="${mode==='year'?'':'display:none'}"><label>Pilih Tahun</label><select onchange="v5SetKibFilter('year',this.value)">${[...new Set([...Object.keys(db.years?.years||{}).map(Number),selected])].sort((a,b)=>b-a).map(y=>`<option value="${y}" ${y===selected?'selected':''}>${y}</option>`).join('')}</select></div></div></div>
+    ${manualCard16(KIB_A,'Data tanah dan aset tanah sekolah yang dicatat secara manual.')}
+    ${simpleCard('B - Peralatan dan Mesin','KIB B — Peralatan dan Mesin',bGroup)}
+    ${kibC16()}
+    ${manualCard16(KIB_D,'Data jalan, saluran, irigasi, jaringan listrik, air, dan prasarana sejenis.')}
+    ${simpleCard('E - Aset Tetap Lainnya','KIB E — Aset Tetap Lainnya',eGroup)}
+    ${manualCard16(KIB_F,'Data konstruksi atau pembangunan yang masih dalam proses pengerjaan.')}`;
+  }
+  window.v16ExportKib=function(){
+    try{
+      const mode=window.v5KibFilterMode||'active',selected=Number(window.v5KibFilterYear||db.years.activeYear),base=inventoryScope16(mode,selected);
+      const specs=[
+        {name:'KIB A',title:'KARTU INVENTARIS BARANG KIB A — TANAH',headers:['No.','Tahun','Kode','Nama / Peruntukan','Lokasi','Luas (m²)','Status Hak','Nomor Sertifikat','Tanggal','Nilai (Rp)','Keterangan'],rows:manualRows16(KIB_A).map((x,i)=>[i+1,x.tahunInventaris,x.kode,x.nama,x.lokasi,x.luas,x.statusHak,x.nomorSertifikat,x.tanggal,Number(x.nilai||0),x.catatan])},
+        {name:'KIB B',title:'KARTU INVENTARIS BARANG KIB B — PERALATAN DAN MESIN',headers:['No.','Tahun','Kode','Nama','Lokasi','Jumlah','Satuan','Kondisi','Nilai (Rp)'],rows:base.filter(x=>x.kib==='B - Peralatan dan Mesin').map((x,i)=>[i+1,x._inventoryYear,x.kode,x.nama,x.gedungNama||x.ruanganNama||x.lokasi,x.jumlah,x.satuan,x.kondisi,Number(x.nilai||0)])},
+        {name:'KIB C',title:'KARTU INVENTARIS BARANG KIB C — GEDUNG DAN BANGUNAN',headers:['No.','Kode','Nama Gedung','Lokasi','Luas (m²)','Tahun Perolehan','Nilai (Rp)','Kondisi','Jumlah Ruangan'],rows:rows('gedung').map((g,i)=>[i+1,g.kode,g.nama,g.lokasi,g.luas,g.tahunPerolehan,Number(g.nilaiPerolehan||0),g.kondisiBangunan||'Belum Dinilai',rows('ruangan').filter(r=>r.gedungId===g._id).length])},
+        {name:'KIB D',title:'KARTU INVENTARIS BARANG KIB D — JALAN, IRIGASI DAN JARINGAN',headers:['No.','Tahun','Kode','Nama','Jenis','Lokasi','Panjang','Lebar','Tanggal','Nilai (Rp)','Kondisi','Keterangan'],rows:manualRows16(KIB_D).map((x,i)=>[i+1,x.tahunInventaris,x.kode,x.nama,x.jenisPrasarana,x.lokasi,x.panjang,x.lebar,x.tanggal,Number(x.nilai||0),x.kondisi,x.catatan])},
+        {name:'KIB E',title:'KARTU INVENTARIS BARANG KIB E — ASET TETAP LAINNYA',headers:['No.','Tahun','Kode','Nama','Lokasi','Jumlah','Satuan','Kondisi','Nilai (Rp)'],rows:base.filter(x=>x.kib==='E - Aset Tetap Lainnya').map((x,i)=>[i+1,x._inventoryYear,x.kode,x.nama,x.gedungNama||x.ruanganNama||x.lokasi,x.jumlah,x.satuan,x.kondisi,Number(x.nilai||0)])},
+        {name:'KIB F',title:'KARTU INVENTARIS BARANG KIB F — KONSTRUKSI DALAM PENGERJAAN',headers:['No.','Tahun','Kode','Nama Kegiatan','Lokasi','Pelaksana','Tanggal Mulai','Target Selesai','Progres (%)','Nilai (Rp)','Keterangan'],rows:manualRows16(KIB_F).map((x,i)=>[i+1,x.tahunInventaris,x.kode,x.nama,x.lokasi,x.pelaksana,x.tanggalMulai,x.targetSelesai,x.progres,Number(x.nilai||0),x.catatan])}
+      ];
+      const sheets=specs.map(s=>({...v6ReportRows(s.title,`Tahun inventaris aktif ${db.years.activeYear} · Dicetak ${new Date().toLocaleDateString('id-ID')}`,s.headers,s.rows,[`Jumlah data: ${s.rows.length}`]),name:s.name}));
+      v6DownloadXlsx(sheets,`SIPRAS_V6_KIB_SINKRON_MANUAL_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }catch(e){console.error(e);alert('Ekspor KIB gagal: '+(e?.message||e));}
+  };
+  // Master gedung menjadi sumber tunggal KIB C, dengan atribut aset bangunan tambahan.
+  window.v5OpenBuilding=function(i=null){
+    const r=i===null?{}:rows('gedung')[i];if(i!==null&&!r)return;
+    document.getElementById('modalTitle').textContent=(i===null?'Tambah ':'Edit ')+'Gedung / Bangunan (KIB C)';
+    document.getElementById('modalBody').innerHTML=`<form id="v5BuildingForm" class="formgrid">
+      <div class="field"><label>Kode Gedung</label><input name="kode" value="${esc16(r.kode||'')}" required></div><div class="field"><label>Nama Gedung / Bangunan</label><input name="nama" value="${esc16(r.nama||'')}" required></div>
+      <div class="field full"><label>Lokasi / Alamat</label><input name="lokasi" value="${esc16(r.lokasi||'')}"></div>
+      <div class="field"><label>Luas Bangunan (m²)</label><input name="luas" type="number" min="0" step="0.01" value="${esc16(r.luas||'')}"></div><div class="field"><label>Tahun Perolehan</label><input name="tahunPerolehan" type="number" min="1900" max="2100" value="${esc16(r.tahunPerolehan||'')}"></div>
+      <div class="field"><label>Nilai Perolehan (Rp)</label><input name="nilaiPerolehan" type="number" min="0" value="${esc16(r.nilaiPerolehan||0)}"></div><div class="field"><label>Kondisi Bangunan</label><select name="kondisiBangunan">${['Belum Dinilai','Baik','Rusak Ringan','Rusak Berat'].map(x=>`<option ${((r.kondisiBangunan||'Belum Dinilai')===x)?'selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Nomor Dokumen / IMB / PBG</label><input name="dokumenBangunan" value="${esc16(r.dokumenBangunan||'')}"></div><div class="field"><label>Tanggal Perolehan</label><input name="tanggalPerolehan" type="date" value="${esc16(r.tanggalPerolehan||'')}"></div>
+      <div class="field full"><label>Keterangan</label><textarea name="catatan">${esc16(r.catatan||'')}</textarea></div></form>`;
+    editing={key:'gedung',index:i};document.getElementById('saveBtn').style.display='';document.getElementById('modal').classList.add('show');
+    document.getElementById('saveBtn').onclick=()=>{const f=document.getElementById('v5BuildingForm');if(!f.reportValidity())return;const o=Object.fromEntries(new FormData(f));o._id=r._id||uid();o.nilaiPerolehan=Number(o.nilaiPerolehan||0);o.luas=Number(o.luas||0);const a=rows('gedung');if(a.some((x,j)=>j!==i&&x.kode===o.kode)){alert('Kode gedung sudah digunakan.');return;}if(i===null)a.push(o);else a[i]=o;db.data.gedung=a;rows('ruangan').forEach(room=>{if(room.gedungId===o._id){room.gedungNama=o.nama;room.gedungKode=o.kode;}});rows('inventaris').forEach(asset=>{if(asset.gedungId===o._id){asset.gedungNama=o.nama;asset.gedungKode=o.kode;}});saveDB();log((i===null?'Menambahkan':'Memperbarui')+' Master Gedung/KIB C '+o.nama);closeModal();render();};
+  };
+  const render16=render;
+  render=function(){if(current==='kib'){document.getElementById('content').innerHTML=kibPage16();document.getElementById('pageTitle').textContent='Kartu Inventaris (KIB)';document.getElementById('schoolTop').textContent=db.profile.school;applyTheme();mountYearBar();}else render16();};
+  saveDB();
+})();
+
 </script>
 </body></html>
