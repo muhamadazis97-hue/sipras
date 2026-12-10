@@ -90,6 +90,26 @@ body{-webkit-tap-highlight-color:transparent;padding-bottom:env(safe-area-inset-
 .v61-issue{padding:9px 12px;border-radius:9px;margin:6px 0;font-size:13px}.v61-issue.bad{background:#fdebea;color:#8e2a22}.v61-issue.warn{background:#fff4df;color:#7a5200}.v61-issue.ok{background:#e7f6ef;color:#13734d}
 @media print{.v61-banner,.v61-todo,#v61SearchBtn{display:none!important}}
 </style>
+<style id="nav-groups-css">
+/* ===== Menu berkelompok (accordion) ===== */
+.nav .nav-group{margin:3px 0}
+.nav .nav-group-head{font-weight:650;letter-spacing:.1px;color:#dce8f4}
+.nav .nav-group-head .gl{flex:1}
+.nav .nav-group-head .gcount{font-size:10px;font-weight:700;min-width:19px;text-align:center;padding:1px 6px;border-radius:20px;background:#ffffff14;color:#9fb8cf}
+.nav .nav-group-head .chev{font-size:17px;line-height:1;width:12px;text-align:center;color:#9fb8cf;transition:transform .2s ease}
+.nav .nav-group.open>.nav-group-head .chev{transform:rotate(90deg)}
+.nav .nav-group.open>.nav-group-head{color:#fff}
+.nav .nav-group.has-active>.nav-group-head{background:#ffffff12;color:#fff}
+.nav .nav-group.has-active>.nav-group-head .gcount{background:#2c8acb;color:#fff}
+.nav .nav-group-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease}
+.nav .nav-group.open>.nav-group-body{grid-template-rows:1fr}
+.nav .nav-group-inner{overflow:hidden;min-height:0;visibility:hidden;transition:visibility 0s linear .22s;margin-left:20px;padding-left:6px;border-left:1px solid #ffffff22}
+.nav .nav-group.open>.nav-group-body>.nav-group-inner{visibility:visible;transition-delay:0s}
+.nav .nav-group-inner button{padding:8px 10px;font-size:12.5px;margin:1px 0}
+.nav .nav-group-inner button.active{background:#2c8acb40;color:#fff;box-shadow:inset 3px 0 0 #6bb6ee}
+@media(pointer:coarse){.nav .nav-group-inner button{padding:11px 10px}}
+@media(prefers-reduced-motion:reduce){.nav .nav-group-body,.nav .nav-group-head .chev{transition:none}}
+</style>
 </head>
 <body>
 <div class="app">
@@ -97,32 +117,72 @@ body{-webkit-tap-highlight-color:transparent;padding-bottom:env(safe-area-inset-
  <div class="brand"><div class="brandmark" id="brandmark">S</div><div><strong>SIPRAS</strong><small>Manajemen Sarpras Sekolah</small></div></div>
  <div class="school-label">Menu utama</div>
  <nav class="nav" id="nav">
-  <button class="active" data-page="dashboard"><span class="ico">▦</span>Dashboard</button>
-  <button data-page="profil"><span class="ico">🏫</span>Profil Sekolah</button>
-  <button data-page="gedung"><span class="ico">🏫</span>Master Gedung</button>
-  <button data-page="ruangan"><span class="ico">🏢</span>Master Ruangan</button>
-  <button data-page="ruangbarang"><span class="ico">📦</span>Pendataan Barang per Ruangan</button>
-  <button data-page="barangnonmodal"><span class="ico">📦</span>Barang Non Modal</button>
-  <button data-page="inventaris"><span class="ico">📦</span>Inventaris Barang & QR</button>
-  <button data-page="stockopname"><span class="ico">🧾</span>Stock Opname</button>
-  <button data-page="mutasi"><span class="ico">🔀</span>Mutasi Barang</button>
-  <button data-page="kib"><span class="ico">🗂️</span>Kartu Inventaris (KIB)</button>
-  <button data-page="kondisi"><span class="ico">🩺</span>Kondisi Barang</button>
-  <button data-page="kerusakan"><span class="ico">🔧</span>Laporan Kerusakan</button>
-  <button data-page="pemeliharaan"><span class="ico">🛠️</span>Pemeliharaan</button>
-  <button data-page="pengadaan"><span class="ico">🛒</span>Pengadaan Barang</button>
-  <button data-page="peminjaman"><span class="ico">🔄</span>Peminjaman</button>
-  <button data-page="peminjamanruang"><span class="ico">🏛️</span>Peminjaman Ruang &amp; Fasilitas</button>
-  <button data-page="penghapusan"><span class="ico">🗑️</span>Penghapusan Aset</button>
-  <button data-page="monitoring"><span class="ico">📋</span>Monitoring Ruangan</button>
-  <button data-page="program"><span class="ico">🎯</span>Program Kerja</button>
-  <button data-page="anggaran"><span class="ico">💰</span>Anggaran & RAB</button>
-  <button data-page="arsip"><span class="ico">🗃️</span>Arsip Digital</button>
-  <button data-page="surat"><span class="ico">✉️</span>Surat & Berita Acara</button>
-  <button data-page="laporan"><span class="ico">📊</span>Laporan</button>
-  <button data-page="tahun"><span class="ico">🗓️</span>Tahun Inventaris</button>
-   <button data-page="backup"><span class="ico">💾</span>Backup & Restore Lokal</button>
-  <button data-page="pengaturan"><span class="ico">⚙️</span>Pengaturan</button>
+    <button class="active" data-page="dashboard"><span class="ico">▦</span>Dashboard</button>
+  <div class="nav-group" data-group="data">
+   <button type="button" class="nav-group-head" aria-expanded="false" aria-controls="ng-data"><span class="ico">🗄️</span><span class="gl">Data Induk</span><span class="gcount">3</span><span class="chev" aria-hidden="true">›</span></button>
+   <div class="nav-group-body" id="ng-data"><div class="nav-group-inner">
+    <button data-page="profil"><span class="ico">🏫</span>Profil Sekolah</button>
+    <button data-page="gedung"><span class="ico">🏗️</span>Master Gedung</button>
+    <button data-page="ruangan"><span class="ico">🚪</span>Master Ruangan</button>
+   </div></div>
+  </div>
+  <div class="nav-group" data-group="inventaris">
+   <button type="button" class="nav-group-head" aria-expanded="false" aria-controls="ng-inventaris"><span class="ico">📦</span><span class="gl">Inventaris Aset</span><span class="gcount">4</span><span class="chev" aria-hidden="true">›</span></button>
+   <div class="nav-group-body" id="ng-inventaris"><div class="nav-group-inner">
+    <button data-page="ruangbarang"><span class="ico">📍</span>Pendataan Barang per Ruangan</button>
+    <button data-page="inventaris"><span class="ico">📦</span>Inventaris Barang &amp; QR</button>
+    <button data-page="barangnonmodal"><span class="ico">🧴</span>Barang Non Modal</button>
+    <button data-page="kib"><span class="ico">🗂️</span>Kartu Inventaris (KIB)</button>
+   </div></div>
+  </div>
+  <div class="nav-group" data-group="pemanfaatan">
+   <button type="button" class="nav-group-head" aria-expanded="false" aria-controls="ng-pemanfaatan"><span class="ico">🔀</span><span class="gl">Pemanfaatan &amp; Mutasi</span><span class="gcount">3</span><span class="chev" aria-hidden="true">›</span></button>
+   <div class="nav-group-body" id="ng-pemanfaatan"><div class="nav-group-inner">
+    <button data-page="mutasi"><span class="ico">🔀</span>Mutasi Barang</button>
+    <button data-page="peminjaman"><span class="ico">🔄</span>Peminjaman</button>
+    <button data-page="peminjamanruang"><span class="ico">🏛️</span>Peminjaman Ruang &amp; Fasilitas</button>
+   </div></div>
+  </div>
+  <div class="nav-group" data-group="pemeriksaan">
+   <button type="button" class="nav-group-head" aria-expanded="false" aria-controls="ng-pemeriksaan"><span class="ico">🔍</span><span class="gl">Pemeriksaan &amp; Monitoring</span><span class="gcount">3</span><span class="chev" aria-hidden="true">›</span></button>
+   <div class="nav-group-body" id="ng-pemeriksaan"><div class="nav-group-inner">
+    <button data-page="stockopname"><span class="ico">🧾</span>Stock Opname</button>
+    <button data-page="monitoring"><span class="ico">📋</span>Monitoring Ruangan</button>
+    <button data-page="kondisi"><span class="ico">🩺</span>Kondisi Barang</button>
+   </div></div>
+  </div>
+  <div class="nav-group" data-group="perawatan">
+   <button type="button" class="nav-group-head" aria-expanded="false" aria-controls="ng-perawatan"><span class="ico">🛠️</span><span class="gl">Perawatan &amp; Penghapusan</span><span class="gcount">3</span><span class="chev" aria-hidden="true">›</span></button>
+   <div class="nav-group-body" id="ng-perawatan"><div class="nav-group-inner">
+    <button data-page="kerusakan"><span class="ico">🔧</span>Laporan Kerusakan</button>
+    <button data-page="pemeliharaan"><span class="ico">🛠️</span>Pemeliharaan</button>
+    <button data-page="penghapusan"><span class="ico">🗑️</span>Penghapusan Aset</button>
+   </div></div>
+  </div>
+  <div class="nav-group" data-group="perencanaan">
+   <button type="button" class="nav-group-head" aria-expanded="false" aria-controls="ng-perencanaan"><span class="ico">🎯</span><span class="gl">Perencanaan &amp; Pengadaan</span><span class="gcount">3</span><span class="chev" aria-hidden="true">›</span></button>
+   <div class="nav-group-body" id="ng-perencanaan"><div class="nav-group-inner">
+    <button data-page="program"><span class="ico">🎯</span>Program Kerja</button>
+    <button data-page="anggaran"><span class="ico">💰</span>Anggaran &amp; RAB</button>
+    <button data-page="pengadaan"><span class="ico">🛒</span>Pengadaan Barang</button>
+   </div></div>
+  </div>
+  <div class="nav-group" data-group="administrasi">
+   <button type="button" class="nav-group-head" aria-expanded="false" aria-controls="ng-administrasi"><span class="ico">📊</span><span class="gl">Administrasi &amp; Laporan</span><span class="gcount">3</span><span class="chev" aria-hidden="true">›</span></button>
+   <div class="nav-group-body" id="ng-administrasi"><div class="nav-group-inner">
+    <button data-page="surat"><span class="ico">✉️</span>Surat &amp; Berita Acara</button>
+    <button data-page="arsip"><span class="ico">🗃️</span>Arsip Digital</button>
+    <button data-page="laporan"><span class="ico">📊</span>Laporan</button>
+   </div></div>
+  </div>
+  <div class="nav-group" data-group="sistem">
+   <button type="button" class="nav-group-head" aria-expanded="false" aria-controls="ng-sistem"><span class="ico">⚙️</span><span class="gl">Sistem</span><span class="gcount">3</span><span class="chev" aria-hidden="true">›</span></button>
+   <div class="nav-group-body" id="ng-sistem"><div class="nav-group-inner">
+    <button data-page="tahun"><span class="ico">🗓️</span>Tahun Inventaris</button>
+    <button data-page="backup"><span class="ico">💾</span>Backup &amp; Restore Lokal</button>
+    <button data-page="pengaturan"><span class="ico">⚙️</span>Pengaturan</button>
+   </div></div>
+  </div>
  </nav>
 </aside>
 <main class="main">
@@ -963,6 +1023,8 @@ document.addEventListener('submit',e=>{if(e.target.id==='profileForm')saveProfil
   function applyTheme(){
     const t=db.settings?.theme||'light';document.body.classList.toggle('dark',t==='dark');
   }
+  /* Dipakai juga oleh blok skrip lain (KIB, Barang Non Modal, dll.) */
+  window.applyTheme=applyTheme;window.mountYearBar=mountYearBar;
   window.v5ToggleTheme=function(){db.settings.theme=(db.settings.theme||'light')==='dark'?'light':'dark';saveDB();applyTheme()};
   window.v5SetAccent=function(v){document.documentElement.style.setProperty('--accent',v);document.documentElement.style.setProperty('--blue',v);db.settings.accent=v;saveDB()};
   window.v5ShowAssetDetail=v5ShowAssetDetail;window.v5OpenBuilding=v5OpenBuilding;window.v5AddRoomToBuilding=v5AddRoomToBuilding;window.v5DeleteBuilding=v5DeleteBuilding;window.v5FilterRooms=v5FilterRooms;window.v5PrintRoom=v5PrintRoom;window.v5PrintRoomBA=v5PrintRoomBA;window.v5AddInventoryForRoom=v5AddInventoryForRoom;window.v5OpenRoomLegacyItemForm=v5OpenRoomLegacyItemForm;window.v5EditLegacyRoomItem=v5EditLegacyRoomItem;window.v5DeleteLegacyRoomItem=v5DeleteLegacyRoomItem;window.v5RoomFilter=v5RoomFilter;window.v5ShowRoomQR=v5ShowRoomQR;window.openForm=openForm;window.navigate=navigate;
@@ -2290,6 +2352,36 @@ try{
   };
   if(current==='laporan')render();
 }catch(err){console.error('SIPRAS V6.2 gagal dimuat',err)}
+})();
+</script>
+<script id="nav-groups-js">
+(function(){
+  var nav=document.getElementById('nav'); if(!nav) return;
+  var groups=[].slice.call(nav.querySelectorAll('.nav-group'));
+  function setOpen(g,open){
+    g.classList.toggle('open',open);
+    g.querySelector('.nav-group-head').setAttribute('aria-expanded',open?'true':'false');
+  }
+  // Buka / tutup kelompok saat judul kelompok diklik (satu kelompok terbuka dalam satu waktu)
+  nav.addEventListener('click',function(e){
+    var h=e.target.closest('.nav-group-head'); if(!h) return;
+    var g=h.parentElement, willOpen=!g.classList.contains('open');
+    groups.forEach(function(x){ setOpen(x, x===g ? willOpen : false); });
+  });
+  // Ikuti halaman aktif: kelompok yang berisi menu aktif otomatis terbuka & ditandai
+  function syncActive(){
+    var a=nav.querySelector('button[data-page].active');
+    groups.forEach(function(g){ g.classList.toggle('has-active', !!(a && g.contains(a))); });
+    var g=a && a.closest('.nav-group');
+    if(g) groups.forEach(function(x){ setOpen(x, x===g); });
+  }
+  new MutationObserver(function(list){
+    for(var i=0;i<list.length;i++){
+      var t=list[i].target;
+      if(t.matches && t.matches('button[data-page]')){ syncActive(); return; }
+    }
+  }).observe(nav,{attributes:true,attributeFilter:['class'],subtree:true});
+  syncActive();
 })();
 </script>
 </body></html>
