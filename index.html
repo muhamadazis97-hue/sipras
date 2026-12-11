@@ -110,6 +110,38 @@ body{-webkit-tap-highlight-color:transparent;padding-bottom:env(safe-area-inset-
 @media(pointer:coarse){.nav .nav-group-inner button{padding:11px 10px}}
 @media(prefers-reduced-motion:reduce){.nav .nav-group-body,.nav .nav-group-head .chev{transition:none}}
 </style>
+<style id="v62-css">
+#modal .modalbox.v62wide{width:min(920px,100%)}
+.v62-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.v62-filters select{padding:9px 10px;border:1px solid #dbe2ea;border-radius:10px;background:rgba(255,255,255,.8);min-width:0}
+.v62-meta{margin:12px 0 4px;font-size:12px;color:var(--muted)}
+.v62-sec{margin:16px 0 8px;font-size:14px;font-weight:700}
+.v62-item{display:block;width:100%;text-align:left;border:1px solid #e1e8f0;background:rgba(255,255,255,.75);border-radius:12px;padding:11px 13px;margin:7px 0}
+.v62-item:hover,.v62-relrow:hover{background:#eef5fc;border-color:#cfe3f5}
+.v62-row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.v62-title{font-weight:700;overflow-wrap:anywhere}.v62-sub{font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.v62-snip{font-size:12px;margin-top:6px;color:#475467;overflow-wrap:anywhere}
+.v62-item mark,.v62-snip mark{background:#fff0a8;border-radius:3px;padding:0 1px;color:inherit}
+.v62-badges{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:42%}
+.v62-chips{display:flex;gap:6px;flex-wrap:wrap}
+.v62-bar{display:flex;gap:6px;flex-wrap:wrap}
+.v62-kv{display:grid;grid-template-columns:minmax(120px,210px) 1fr;border:1px solid #e1e8f0;border-radius:12px;overflow:hidden}
+.v62-kv>div{padding:9px 12px;border-bottom:1px solid #e9eef4;font-size:13px;overflow-wrap:anywhere}
+.v62-kv>div:nth-child(odd){background:rgba(226,237,248,.55);font-weight:650;color:#485568}
+.v62-dim,.v62-none{color:#98a2b3}
+.v62-det{margin:8px 0}.v62-det summary{cursor:pointer;font-weight:650;padding:6px 2px}
+.v62-rel{max-height:280px;overflow:auto;border:1px solid #e1e8f0;border-radius:10px;background:rgba(255,255,255,.6)}
+.v62-relrow{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;width:100%;text-align:left;border:0;border-bottom:1px solid #e9eef4;background:transparent;padding:9px 11px;font-size:13px}
+.v62-relrow small{color:var(--muted)}
+.v62-sum{border:1px solid #cfe3f5;background:#f2f8fd;border-radius:14px;padding:14px;margin:10px 0 14px}
+.v62-sumtotal{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.v62-sumtotal b{font-size:30px;line-height:1;color:var(--navy)}
+.v62-sumgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.v62-sumh{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#536273;margin-bottom:4px}
+.v62-sumrow{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #dfeaf4;font-size:13px}.v62-sumrow small{color:var(--muted)}.v62-sumrow b{flex:none}
+.v62-sumnote{font-size:11px;color:var(--muted);margin-top:10px}
+@media(max-width:700px){.v62-filters,.v62-sumgrid{grid-template-columns:1fr}.v62-kv{grid-template-columns:1fr}.v62-kv>div:nth-child(odd){border-bottom:0;padding-bottom:2px}.v62-row,.v62-relrow{flex-direction:column}.v62-badges{max-width:100%;justify-content:flex-start}}
+@media print{#modal{display:none!important}}
+</style>
 </head>
 <body>
 <div class="app">
@@ -2383,5 +2415,345 @@ try{
   }).observe(nav,{attributes:true,attributeFilter:['class'],subtree:true});
   syncActive();
 })();
+</script>
+<script id="v62-global-search">
+/* SIPRAS V6 — Pencarian Global Menyeluruh (data baru + data lama + rincian lengkap) */
+(function(){
+  'use strict';
+  function $(id){return document.getElementById(id)}
+
+  var LABEL={barangruangan:'Barang Lama per Ruangan',gedung:'Master Gedung',riwayatAset:'Riwayat Aset',kibManual:'KIB (Input Manual)',nonmodalItems:'Barang Non Modal (Master)',nonmodalTx:'Transaksi Barang Non Modal',peminjamanruang:'Peminjaman Ruang & Fasilitas',activity:'Log Aktivitas',arsipInv:'Inventaris Arsip Tahun Lalu'};
+  var PAGE={barangruangan:'ruangbarang',nonmodalItems:'barangnonmodal',nonmodalTx:'barangnonmodal',kibManual:'kib'};
+  var FLABEL={gedungId:'Gedung',ruanganId:'Ruangan',assetId:'Aset Terkait',gedungNama:'Nama Gedung',ruanganNama:'Nama Ruangan',driveUrl:'Tautan Dokumentasi Google Drive',driveLabel:'Keterangan Tautan',assetStatus:'Status Aset',tahunInventaris:'Tahun Inventaris',kib:'Kelompok KIB',date:'Waktu',type:'Jenis',detail:'Rincian',msg:'Aktivitas',year:'Tahun'};
+  var KODE_KEYS={inventaris:1,barangruangan:1,kib:1,kibManual:1,stockopname:1,mutasi:1,kondisi:1,peminjaman:1,penghapusan:1};
+  var MONEY=/^(nilai|nilaiBuku|biaya|harga|total|anggaran|realisasi)$/i;
+  var PAGE_SIZE=50;
+  var S={all:[],byId:{},q:'',scope:'',src:'',year:'',shown:PAGE_SIZE,stack:[],view:'list',tokens:[],active:new Date().getFullYear(),scroll:0};
+
+  /* ---------- util ---------- */
+  function esc2(s){return (typeof esc==='function')?esc(s):String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function humanize(k){return String(k).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,function(c){return c.toUpperCase()})}
+  function flabel(k,key){
+    if(typeof modules!=='undefined'&&modules[key]){var f=modules[key].fields.filter(function(x){return x[0]===k})[0];if(f)return f[1]}
+    return FLABEL[k]||humanize(k);
+  }
+  function fd(s){var d=new Date(s+'T00:00:00');return isNaN(d)?s:d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}
+  function isDateStr(s){return typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)}
+  function money(v){return (typeof rupiah==='function')?rupiah(v):'Rp '+Number(v||0).toLocaleString('id-ID')}
+  function yearOf(r){
+    var n=Number(r.tahunInventaris||r.tahun||r.year);if(n>=1900&&n<=2100)return n;
+    var m=/^(\d{4})-/.exec(String(r.tanggal||r.jadwal||''));if(m)return Number(m[1]);
+    m=/\b(19\d{2}|20\d{2})\b/.exec(String(r.date||r.waktu||''));return m?Number(m[1]):0;
+  }
+  function nm(x){return x?[x.r.kode,x.r.nama].filter(Boolean).join(' · '):''}
+  function title(it){
+    var r=it.r,k=it.key;
+    if(k==='riwayatAset'){var a=r.assetId&&S.byId[r.assetId];return (r.type||'Riwayat')+(a?' — '+(a.r.nama||a.r.kode||''):'')}
+    if(k==='activity')return r.msg||'(aktivitas)';
+    return r.nama||r.barang||r.judul||r.perihal||r.objek||r.aset||r.peminjam||r.fasilitas||r.program||r.kegiatan||r.uraian||r.kerusakan||r.kode||r.nomor||'(tanpa nama)';
+  }
+  function sub(it){
+    var r=it.r,g=r.gedungId&&S.byId[r.gedungId],rm=r.ruanganId&&S.byId[r.ruanganId],p=[];
+    if(it.key==='riwayatAset'){return [r.detail,r.date].filter(Boolean).join(' · ')}
+    if(it.key==='activity')return r.date||'';
+    if(r.kode)p.push(r.kode);else if(r.nomor)p.push(r.nomor);
+    var loc=(rm&&rm.r.nama)||r.lokasi||r.ruangan||r.lokasiTujuan||r.gedung||(g&&g.r.nama)||'';
+    if(loc)p.push(loc);
+    if(r.kondisi)p.push(r.kondisi);if(r.status)p.push(r.status);
+    if(r.jumlah!==undefined&&r.jumlah!==''&&r.satuan)p.push(r.jumlah+' '+r.satuan);
+    var t=r.tanggal||r.jadwal;if(t)p.push(isDateStr(t)?fd(t):t);else if(r.tahun)p.push('Tahun '+r.tahun);
+    return p.slice(0,5).join(' · ');
+  }
+  function hl(text,tokens){
+    text=String(text==null?'':text);if(!tokens||!tokens.length)return esc2(text);
+    var low=text.toLowerCase(),marks=[],i,p;
+    tokens.forEach(function(t){p=0;while((i=low.indexOf(t,p))>-1){marks.push([i,i+t.length]);p=i+t.length}});
+    if(!marks.length)return esc2(text);
+    marks.sort(function(a,b){return a[0]-b[0]});
+    var mg=[marks[0]];for(var j=1;j<marks.length;j++){var l=mg[mg.length-1];if(marks[j][0]<=l[1])l[1]=Math.max(l[1],marks[j][1]);else mg.push(marks[j])}
+    var out='',pos=0;mg.forEach(function(m){out+=esc2(text.slice(pos,m[0]))+'<mark>'+esc2(text.slice(m[0],m[1]))+'</mark>';pos=m[1]});
+    return out+esc2(text.slice(pos));
+  }
+
+  /* ---------- indeks seluruh data ---------- */
+  function mk(key,r,i,origin,yr){
+    var it={id:S.all.length,key:key,r:r,i:i,origin:origin,sk:origin==='arsip'?'arsip':key};
+    it.label=origin==='arsip'?LABEL.arsipInv:(key==='activity'?LABEL.activity:((typeof modules!=='undefined'&&modules[key]&&modules[key].title)||LABEL[key]||humanize(key)));
+    it.year=yr||yearOf(r)||0;
+    it.group=(origin==='arsip'||key==='barangruangan'||(it.year&&it.year<S.active))?'lama':'baru';
+    S.all.push(it);return it;
+  }
+  function buildIndex(){
+    S.all=[];S.byId={};
+    S.active=Number((db.years&&db.years.activeYear)||(db.profile&&db.profile.year)||new Date().getFullYear());
+    Object.keys(db.data||{}).forEach(function(k){
+      var arr=db.data[k];if(!Array.isArray(arr))return;
+      arr.forEach(function(r,i){if(r&&typeof r==='object'&&!Array.isArray(r))mk(k,r,i,'cur')});
+    });
+    (db.activity||[]).forEach(function(a,i){if(a&&typeof a==='object')mk('activity',a,i,'cur')});
+    S.all.forEach(function(it){if(it.r._id&&!S.byId[it.r._id])S.byId[it.r._id]=it});
+    var ys=(db.years&&db.years.years)||{};
+    Object.keys(ys).forEach(function(y){
+      if(Number(y)===S.active||!Array.isArray(ys[y]))return;
+      ys[y].forEach(function(r,i){if(r&&typeof r==='object')mk('inventaris',r,i,'arsip',Number(y))});
+    });
+    S.all.forEach(function(it){if(it.origin==='arsip'&&it.r._id&&!S.byId[it.r._id])S.byId[it.r._id]=it});
+    S.all.forEach(function(it){it.hay=hay(it);it.ttl=title(it).toLowerCase();it.kd=String(it.r.kode||it.r.nomor||'').toLowerCase()});
+  }
+  function hay(it){
+    var r=it.r,p=[it.label];
+    Object.keys(r).forEach(function(k){
+      if(k[0]==='_')return;var v=r[k];if(v==null)return;
+      if(typeof v==='string'){
+        if(v.length>6000||/^data:/.test(v))return;p.push(v);
+        if(isDateStr(v))p.push(fd(v));
+      }else if(typeof v==='number'){p.push(String(v));if(MONEY.test(k))p.push(v.toLocaleString('id-ID'))}
+      else if(typeof v==='boolean'){p.push(v?'ya':'tidak')}
+      else if(Array.isArray(v)){v.forEach(function(x){if(typeof x==='string'&&x.length<1000&&!/^data:/.test(x))p.push(x)})}
+    });
+    [r.gedungId,r.ruanganId,r.assetId].forEach(function(id){var x=id&&S.byId[id];if(x){p.push(nm(x));if(x.r.lokasi)p.push(x.r.lokasi)}});
+    if(it.origin==='arsip'){p.push('arsip tahun lalu');p.push(String(it.year))}
+    p.push(it.group==='lama'?'data lama':'data baru');
+    return p.join(' \u2022 ').toLowerCase();
+  }
+  function score(it,tokens){
+    var s=0;
+    for(var i=0;i<tokens.length;i++){
+      var t=tokens[i];if(it.hay.indexOf(t)<0)return -1;
+      s+=1;if(it.ttl.indexOf(t)>-1)s+=5;if(it.kd.indexOf(t)>-1)s+=3;if(it.kd===t)s+=10;
+    }
+    return s;
+  }
+  function snippet(it,tokens){
+    if(!tokens.length)return '';
+    var r=it.r,keys=[],seen={};
+    if(typeof modules!=='undefined'&&modules[it.key]&&it.key!=='activity')modules[it.key].fields.forEach(function(f){keys.push(f[0]);seen[f[0]]=1});
+    Object.keys(r).forEach(function(k){if(k[0]!=='_'&&!seen[k])keys.push(k)});
+    var tl=it.ttl;
+    for(var i=0;i<keys.length;i++){
+      var v=r[keys[i]];if(typeof v!=='string'&&typeof v!=='number')continue;v=String(v);
+      if(/^data:/.test(v)||v.toLowerCase()===tl)continue;
+      var low=v.toLowerCase(),pos=-1;
+      for(var j=0;j<tokens.length;j++){var q=low.indexOf(tokens[j]);if(q>-1){pos=q;break}}
+      if(pos<0)continue;
+      var a=Math.max(0,pos-45),b=Math.min(v.length,pos+90),txt=(a>0?'…':'')+v.slice(a,b)+(b<v.length?'…':'');
+      return '<div class="v62-snip"><b>'+esc2(flabel(keys[i],it.key))+':</b> '+hl(txt,tokens)+'</div>';
+    }
+    return '';
+  }
+
+  /* ---------- tampilan pencarian ---------- */
+  function badges(it){
+    var h='<span class="pill">'+esc2(it.label)+'</span>';
+    h+=it.group==='lama'?'<span class="pill warn">Data lama</span>':'<span class="pill good">Data baru</span>';
+    if(it.year)h+='<span class="pill">'+it.year+'</span>';
+    return h;
+  }
+  function srcOptions(){
+    var c={},lab={};S.all.forEach(function(it){c[it.sk]=(c[it.sk]||0)+1;lab[it.sk]=it.label});
+    return Object.keys(c).sort(function(a,b){return c[b]-c[a]}).map(function(k){return '<option value="'+esc2(k)+'"'+(S.src===k?' selected':'')+'>'+esc2(lab[k])+' ('+c[k]+')</option>'}).join('');
+  }
+  function yearOptions(){
+    var ys={};S.all.forEach(function(it){if(it.year)ys[it.year]=1});
+    return Object.keys(ys).sort(function(a,b){return b-a}).map(function(y){return '<option value="'+y+'"'+(S.year===y?' selected':'')+'>Tahun '+y+'</option>'}).join('');
+  }
+  function wide(on){var mb=document.querySelector('#modal .modalbox');if(mb)mb.classList.toggle('v62wide',!!on)}
+  function showSearch(){
+    S.view='list';S.stack=[];
+    $('modalTitle').textContent='Pencarian Global';
+    $('saveBtn').style.display='none';
+    $('modalBody').innerHTML='<input id="v62Q" class="v61-search-input" placeholder="Cari apa saja: nama barang, kode, ruangan, gedung, peminjam, nomor surat, catatan, tahun…" autocomplete="off" value="'+esc2(S.q)+'">'
+      +'<div class="v62-filters"><select id="v62Scope" aria-label="Data baru atau lama"><option value="">Data baru &amp; lama</option><option value="baru"'+(S.scope==='baru'?' selected':'')+'>Hanya data baru (tahun berjalan)</option><option value="lama"'+(S.scope==='lama'?' selected':'')+'>Hanya data lama</option></select>'
+      +'<select id="v62Src" aria-label="Jenis data"><option value="">Semua jenis data</option>'+srcOptions()+'</select>'
+      +'<select id="v62Year" aria-label="Tahun"><option value="">Semua tahun</option>'+yearOptions()+'</select></div>'
+      +'<div id="v62Meta" class="v62-meta"></div><div id="v62Res"></div>';
+    wide(true);
+    $('modal').classList.add('show');
+    var q=$('v62Q'),t=null;
+    q.addEventListener('input',function(){clearTimeout(t);t=setTimeout(function(){S.q=q.value;S.shown=PAGE_SIZE;run()},120)});
+    [['v62Scope','scope'],['v62Src','src'],['v62Year','year']].forEach(function(p){$(p[0]).addEventListener('change',function(){S[p[1]]=this.value;S.shown=PAGE_SIZE;run()})});
+    run();
+  }
+  function summary(){
+    var c={},lab={},baru=0,lama=0;
+    S.all.forEach(function(it){c[it.sk]=(c[it.sk]||0)+1;lab[it.sk]=it.label;if(it.group==='lama')lama++;else baru++});
+    var chips=Object.keys(c).sort(function(a,b){return c[b]-c[a]}).map(function(k){return '<button class="btn smallbtn" onclick="v62.src(\''+esc2(k).replace(/'/g,'')+'\')">'+esc2(lab[k])+' <b>'+c[k]+'</b></button>'}).join(' ');
+    return '<div class="notice">Ketik kata kunci di atas. Beberapa kata dipisah spasi: <b>semua kata</b> harus cocok (contoh: <i>proyektor lab komputer 2023</i>). Pencarian mencakup seluruh isian, catatan, nama gedung/ruangan, dan arsip inventaris tahun-tahun sebelumnya.</div>'
+      +'<div class="v62-sec">Isi data saat ini: '+S.all.length+' catatan</div>'
+      +'<div class="quick" style="margin-bottom:10px"><button class="btn smallbtn" onclick="v62.scope(\'baru\')">Data baru <b>'+baru+'</b></button><button class="btn smallbtn" onclick="v62.scope(\'lama\')">Data lama <b>'+lama+'</b></button></div>'
+      +'<div class="quick">'+chips+'</div>';
+  }
+
+  /* ---------- ringkasan jumlah (total unit per lokasi, kondisi, tahun) ---------- */
+  function isStock(it){return (it.key==='inventaris'&&it.origin==='cur'&&it.r.assetStatus!=='Dihapuskan')||it.key==='barangruangan'}
+  function qty(r){var n=Number(r.jumlah);return (isFinite(n)&&r.jumlah!==''&&r.jumlah!=null)?n:1}
+  function tally(list,fn){var m={};list.forEach(function(it){var k=fn(it)||'Belum diisi';var o=m[k]||(m[k]={n:0,rows:0,kond:{}});var q=qty(it.r);o.n+=q;o.rows++;var c=it.r.kondisi||'Belum diisi';o.kond[c]=(o.kond[c]||0)+q});return m}
+  function tbl(title,m,withCond){
+    var ks=Object.keys(m).sort(function(a,b){return m[b].n-m[a].n||String(a).localeCompare(String(b))});
+    return '<div class="v62-sumcol"><div class="v62-sumh">'+esc2(title)+'</div>'+ks.map(function(k){
+      var o=m[k],c=withCond?Object.keys(o.kond).map(function(x){return esc2(x)+' '+o.kond[x]}).join(', '):'';
+      return '<div class="v62-sumrow"><span>'+esc2(k)+(c?'<br><small>'+c+'</small>':'')+'</span><b>'+o.n+'</b></div>'}).join('')+'</div>';
+  }
+  function summaryPanel(hits){
+    var st=hits.map(function(h){return h.it}).filter(isStock);
+    if(!st.length)return '';
+    var total=0;st.forEach(function(it){total+=qty(it.r)});
+    var satuan={};st.forEach(function(it){var s=String(it.r.satuan||'unit').toLowerCase();satuan[s]=1});
+    var su=Object.keys(satuan);var unit=su.length===1?su[0]:'unit';
+    var loc=tally(st,function(it){var r=it.r,rm=r.ruanganId&&S.byId[r.ruanganId],g=r.gedungId&&S.byId[r.gedungId];var n=(rm&&rm.r.nama)||r.lokasi||r.ruanganNama||'';var gn=(g&&g.r.nama)||r.gedungNama||'';return n?(gn?n+' — '+gn:n):(gn||'Belum ada lokasi')});
+    var kon=tally(st,function(it){return it.r.kondisi});
+    var thn=tally(st,function(it){var y=it.year;return y?String(y):'Tahun tidak diketahui'});
+    var allq=0,rus=0;st.forEach(function(it){allq+=qty(it.r)});
+    return '<div class="v62-sum"><div class="v62-sumtotal"><span>Total ditemukan</span><b>'+total+'</b><span>'+esc2(unit)+' ('+st.length+' baris data inventaris &amp; barang lama)</span></div>'
+      +'<div class="v62-sumgrid">'+tbl('Per lokasi',loc,true)+tbl('Per kondisi',kon,false)+tbl('Per tahun perolehan',thn,true)+'</div>'
+      +'<div class="v62-sumnote">Dihitung dari data inventaris tahun berjalan dan barang lama yang cocok dengan kata kunci &amp; filter. Arsip tahun lalu, transaksi, dan aset yang sudah dihapuskan tidak dihitung agar tidak dobel. Periksa daftar di bawah bila kata kunci mencakup barang lain.</div></div>';
+  }
+  function run(){
+    var res=$('v62Res'),meta=$('v62Meta');if(!res)return;
+    var tokens=S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);S.tokens=tokens;
+    if(!tokens.length&&!S.scope&&!S.src&&!S.year){meta.textContent='';res.innerHTML=summary();return}
+    var hits=[];
+    S.all.forEach(function(it){
+      if(S.scope&&it.group!==S.scope)return;if(S.src&&it.sk!==S.src)return;if(S.year&&String(it.year)!==S.year)return;
+      var sc=score(it,tokens);if(sc>=0)hits.push({it:it,sc:sc});
+    });
+    hits.sort(function(a,b){if(b.sc!==a.sc)return b.sc-a.sc;var x=String(a.it.r.tanggal||''),y=String(b.it.r.tanggal||'');return x<y?1:x>y?-1:0});
+    S.hits=hits;
+    var n=hits.length,shown=Math.min(n,S.shown);
+    meta.innerHTML=n?('Ditemukan <b>'+n+'</b> data'+(n>shown?' — menampilkan '+shown:'')+'.'):'';
+    if(!n){res.innerHTML='<div class="empty">Tidak ada data yang cocok'+(S.q?' untuk “'+esc2(S.q)+'”':'')+'.<br><small>Coba kata yang lebih singkat, kurangi jumlah kata, atau ubah filter di atas.</small></div>';return}
+    var h=tokens.length?summaryPanel(hits):'';
+    for(var i=0;i<shown;i++){
+      var it=hits[i].it;
+      h+='<button class="v62-item" onclick="v62.open('+it.id+')"><div class="v62-row"><div style="min-width:0"><div class="v62-title">'+hl(title(it),S.tokens)+'</div><div class="v62-sub">'+hl(sub(it),S.tokens)+'</div></div><div class="v62-badges">'+badges(it)+'</div></div>'+snippet(it,S.tokens)+'</button>';
+    }
+    if(n>shown)h+='<div style="text-align:center;margin:10px"><button class="btn" onclick="v62.more()">Tampilkan '+Math.min(PAGE_SIZE,n-shown)+' lagi ('+(n-shown)+' tersisa)</button></div>';
+    res.innerHTML=h;
+    if(S.scroll){var mb=document.querySelector('#modal .modalbox');if(mb)mb.scrollTop=S.scroll;S.scroll=0}
+  }
+
+  /* ---------- rincian lengkap ---------- */
+  function fv(k,v){
+    if(v===undefined||v===null||v==='')return '<span class="v62-none">—</span>';
+    if(typeof v==='boolean')return v?'Ya':'Tidak';
+    if(Array.isArray(v)){if(!v.length)return '<span class="v62-none">—</span>';return v.map(function(x){return fv(k,x)}).join('<br>')}
+    if(typeof v==='object')return '<code>'+esc2(JSON.stringify(v))+'</code>';
+    if(typeof v==='number')return MONEY.test(k)?esc2(money(v)):esc2(v.toLocaleString('id-ID'));
+    var s=String(v);
+    if(/^data:image\//.test(s))return '<img src="'+esc2(s)+'" alt="" style="max-width:100%;max-height:220px;border-radius:8px">';
+    if(/^data:/.test(s))return '<span class="muted">(berkas terlampir)</span>';
+    if(MONEY.test(k)&&!isNaN(Number(s)))return esc2(money(s));
+    if(isDateStr(s))return esc2(fd(s));
+    if(/^https?:\/\//i.test(s))return '<a href="'+esc2(s)+'" target="_blank" rel="noopener">'+esc2(s)+'</a>';
+    if((k==='kondisi'||k==='status')&&typeof cell==='function')return cell(s,k);
+    return esc2(s).replace(/\n/g,'<br>');
+  }
+  var REL_ORDER=['Data yang sama di tahun lain','Aset terkait','Ruangan','Gedung','Transaksi & riwayat aset','Isi ruangan','Ruangan & isi gedung','Catatan dengan kode sama'];
+  function related(it){
+    var r=it.r,id=r._id,g={};
+    function add(w,x){(g[w]=g[w]||[]).push(x)}
+    S.all.forEach(function(x){
+      if(x===it)return;var y=x.r;
+      if(id&&y._id===id)add(REL_ORDER[0],x);
+      else if(r.assetId&&y._id===r.assetId)add(REL_ORDER[1],x);
+      else if(r.ruanganId&&y._id===r.ruanganId)add(REL_ORDER[2],x);
+      else if(r.gedungId&&y._id===r.gedungId)add(REL_ORDER[3],x);
+      else if(id&&y.assetId===id)add(REL_ORDER[4],x);
+      else if(id&&y.ruanganId===id)add(REL_ORDER[5],x);
+      else if(id&&y.gedungId===id)add(REL_ORDER[6],x);
+      else if(r.kode&&y.kode&&String(r.kode)===String(y.kode)&&KODE_KEYS[it.key]&&KODE_KEYS[x.key])add(REL_ORDER[7],x);
+    });
+    return REL_ORDER.filter(function(w){return g[w]}).map(function(w){return {why:w,list:g[w]}});
+  }
+  function pageFor(it){
+    if(it.origin==='arsip')return 'tahun';if(it.key==='activity')return '';
+    var p=PAGE[it.key]||it.key;
+    return document.querySelector('#nav button[data-page="'+p+'"]')?p:'';
+  }
+  function assetOf(it){
+    if(it.origin==='cur'&&it.key==='inventaris'&&it.r._id)return it.r._id;
+    if(it.key==='riwayatAset'&&it.r.assetId){var a=S.byId[it.r.assetId];if(a&&a.origin==='cur'&&a.key==='inventaris')return a.r._id}
+    return '';
+  }
+  function detail(id,push){
+    var it=S.all[id];if(!it)return;
+    if(push!==false)S.stack.push(id);
+    S.view='detail';
+    $('modalTitle').textContent='Rincian Data';$('saveBtn').style.display='none';
+    var r=it.r,order=[],shown={};
+    if(typeof modules!=='undefined'&&modules[it.key]&&it.key!=='activity')modules[it.key].fields.forEach(function(f){order.push([f[0],f[1]]);shown[f[0]]=1});
+    Object.keys(r).forEach(function(k){
+      if(k[0]==='_'||shown[k])return;var v=r[k];
+      if(v===''||v==null||(Array.isArray(v)&&!v.length))return;
+      order.push([k,flabel(k,it.key)]);shown[k]=1;
+    });
+    var rows=order.map(function(p){
+      var k=p[0],v=r[k],val;
+      var ref=(/Id$/.test(k)&&typeof v==='string')?S.byId[v]:null;
+      if(ref)val='<button class="btn smallbtn" onclick="v62.open('+ref.id+')">'+esc2(nm(ref)||title(ref))+' ↗</button>';
+      else val=fv(k,v);
+      var empty=(v===undefined||v===null||v==='');
+      return '<div>'+esc2(p[1])+'</div><div'+(empty?' class="v62-dim"':'')+'>'+val+'</div>';
+    }).join('');
+    rows+='<div>Asal data</div><div>'+(it.origin==='arsip'?'Arsip inventaris tahun '+it.year+' (salinan tahun lalu)':esc2(it.label)+' — data tersimpan saat ini')+'</div>'
+      +'<div>Kelompok</div><div>'+(it.group==='lama'?'Data lama':'Data baru (tahun berjalan)')+(it.year?' · tahun '+it.year:'')+'</div>';
+    if(r._id)rows+='<div>ID data</div><div><small>'+esc2(r._id)+'</small></div>';
+    var acts='',pg=pageFor(it),as=assetOf(it);
+    acts+='<button class="btn smallbtn" id="v62CopyBtn" onclick="v62.copy()">Salin rincian</button>';
+    if(as)acts+='<button class="btn smallbtn primary" onclick="v62.asset('+it.id+')">Halaman detail aset</button>';
+    if(pg)acts+='<button class="btn smallbtn" onclick="v62.go('+it.id+')">Buka di halamannya</button>';
+    if(it.origin==='cur'&&typeof modules!=='undefined'&&modules[it.key]&&it.key!=='activity')acts+='<button class="btn smallbtn" onclick="v62.edit('+it.id+')">Edit</button>';
+    var h='<div id="v62Detail"><div class="v62-bar"><button class="btn smallbtn" onclick="v62.back()">← '+(S.stack.length>1?'Kembali':'Hasil pencarian')+'</button>'+acts+'</div>'
+      +'<h3 style="margin:14px 0 8px">'+esc2(title(it))+'</h3><div class="v62-chips">'+badges(it)+'</div>'
+      +'<div class="v62-sec">Rincian lengkap</div><div class="v62-kv">'+rows+'</div>';
+    var rel=related(it);
+    if(rel.length){
+      h+='<div class="v62-sec">Data terkait</div>';
+      rel.forEach(function(g,gi){
+        h+='<details class="v62-det"'+(gi<2?' open':'')+'><summary>'+esc2(g.why)+' <span class="pill">'+g.list.length+'</span></summary><div class="v62-rel">'
+          +g.list.map(function(x){return '<button class="v62-relrow" onclick="v62.open('+x.id+')"><span style="min-width:0"><b>'+esc2(title(x))+'</b><br><small>'+esc2(sub(x))+'</small></span><span class="v62-badges">'+badges(x)+'</span></button>'}).join('')
+          +'</div></details>';
+      });
+    }
+    $('modalBody').innerHTML=h+'</div>';
+    var mb=document.querySelector('#modal .modalbox');if(mb)mb.scrollTop=0;
+  }
+
+  /* ---------- aksi (dipanggil dari tombol) ---------- */
+  function copyFallback(s){var t=document.createElement('textarea');t.value=s;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(t)}
+  window.v62={
+    open:function(id){if(S.view==='list'){var mb=document.querySelector('#modal .modalbox');S.scroll=mb?mb.scrollTop:0}detail(id)},
+    back:function(){S.stack.pop();if(S.stack.length)detail(S.stack[S.stack.length-1],false);else showSearch()},
+    more:function(){S.shown+=PAGE_SIZE;var mb=document.querySelector('#modal .modalbox');S.scroll=mb?mb.scrollTop:0;run()},
+    src:function(k){S.src=k;S.shown=PAGE_SIZE;showSearch()},
+    scope:function(k){S.scope=k;S.shown=PAGE_SIZE;showSearch()},
+    go:function(id){
+      var it=S.all[id];if(!it)return;var p=pageFor(it);if(!p)return;
+      var q=String(it.r.kode||title(it)||'');
+      wide(false);closeModal();navigate(p);
+      setTimeout(function(){var s=$('tableSearch');if(s&&q&&p!=='tahun'){s.value=q;try{filterTable()}catch(e){}}},80);
+    },
+    asset:function(id){var it=S.all[id];var a=it&&assetOf(it);if(!a)return;wide(false);closeModal();if(window.v5ShowAssetDetail)window.v5ShowAssetDetail(a)},
+    edit:function(id){var it=S.all[id];if(!it)return;wide(false);openForm(it.key,it.i)},
+    copy:function(){
+      var els=document.querySelectorAll('#v62Detail .v62-kv>div'),t=[];
+      for(var i=0;i<els.length;i+=2)t.push(els[i].textContent.trim()+': '+(els[i+1]?els[i+1].textContent.trim():''));
+      var s=document.querySelector('#v62Detail h3').textContent+'\n'+t.join('\n'),b=$('v62CopyBtn');
+      function ok(){if(b){var o=b.textContent;b.textContent='Tersalin ✓';setTimeout(function(){b.textContent=o},1500)}}
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(ok,function(){copyFallback(s);ok()});else{copyFallback(s);ok()}
+    }
+  };
+
+  /* ---------- pasang menggantikan pencarian lama ---------- */
+  window.v61OpenSearch=function(){
+    S.q='';S.scope='';S.src='';S.year='';S.shown=PAGE_SIZE;S.scroll=0;
+    buildIndex();showSearch();
+    var q=$('v62Q');if(q)q.focus();
+  };
+  var _close=window.closeModal;
+  if(typeof _close==='function')window.closeModal=function(){wide(false);return _close.apply(this,arguments)};
+  var btn=$('v61SearchBtn');if(btn){btn.onclick=window.v61OpenSearch;btn.title='Pencarian global (Ctrl+K)'}
+})();
+
 </script>
 </body></html>
