@@ -139,6 +139,16 @@ body{-webkit-tap-highlight-color:transparent;padding-bottom:env(safe-area-inset-
 .v62-sumh{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#536273;margin-bottom:4px}
 .v62-sumrow{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #dfeaf4;font-size:13px}.v62-sumrow small{color:var(--muted)}.v62-sumrow b{flex:none}
 .v62-sumnote{font-size:11px;color:var(--muted);margin-top:10px}
+.v62-cats{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.v62-cat{border:1px solid #dbe2ea;background:#fff;color:#2b3a4a;border-radius:20px;padding:6px 11px;font-size:12px;font-weight:600;white-space:nowrap}
+.v62-cat b{margin-left:4px;color:#2c8acb}
+.v62-cat:hover{background:#f2f8fd}
+.v62-cat.on{background:#102f4e;border-color:#102f4e;color:#fff}.v62-cat.on b{color:#bfe0f8}
+.v62-chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:12px;color:#485568;cursor:pointer}
+.v62-chk input{width:16px;height:16px}
+.v62-hint{margin-top:10px;padding:8px 10px;border-radius:9px;background:#fff8e9;border:1px solid #f3dfb3;color:#805b17;font-size:12px}
+.v62-hint button{margin-left:6px}
+@media(max-width:700px){.v62-cats{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}}
 @media(max-width:700px){.v62-filters,.v62-sumgrid{grid-template-columns:1fr}.v62-kv{grid-template-columns:1fr}.v62-kv>div:nth-child(odd){border-bottom:0;padding-bottom:2px}.v62-row,.v62-relrow{flex-direction:column}.v62-badges{max-width:100%;justify-content:flex-start}}
 @media print{#modal{display:none!important}}
 </style>
@@ -2428,7 +2438,11 @@ try{
   var KODE_KEYS={inventaris:1,barangruangan:1,kib:1,kibManual:1,stockopname:1,mutasi:1,kondisi:1,peminjaman:1,penghapusan:1};
   var MONEY=/^(nilai|nilaiBuku|biaya|harga|total|anggaran|realisasi)$/i;
   var PAGE_SIZE=50;
-  var S={all:[],byId:{},q:'',scope:'',src:'',year:'',shown:PAGE_SIZE,stack:[],view:'list',tokens:[],active:new Date().getFullYear(),scroll:0};
+  var CATS=[['barang','Barang'],['ruangan','Ruangan'],['gedung','Gedung / Bangunan'],['nonmodal','Barang Non Modal'],['kib','KIB / Aset Tetap'],['transaksi','Transaksi & Riwayat'],['rencana','Program, Anggaran & Pengadaan'],['dokumen','Surat & Arsip Dokumen'],['arsip','Arsip Inventaris Tahun Lalu'],['lain','Lainnya']];
+  var CAT_NAME_ONLY={barang:1,ruangan:1,gedung:1,nonmodal:1};
+  var CAT_OF={inventaris:'barang',barangruangan:'barang',ruangan:'ruangan',gedung:'gedung',nonmodalItems:'nonmodal',nonmodalTx:'nonmodal',kib:'kib',kibManual:'kib',mutasi:'transaksi',peminjaman:'transaksi',peminjamanruang:'transaksi',stockopname:'transaksi',kondisi:'transaksi',kerusakan:'transaksi',pemeliharaan:'transaksi',penghapusan:'transaksi',monitoring:'transaksi',riwayatAset:'transaksi',program:'rencana',anggaran:'rencana',pengadaan:'rencana',surat:'dokumen',arsip:'dokumen'};
+  function catOf(it){return it.origin==='arsip'?'arsip':(CAT_OF[it.key]||'lain')}
+  var S={all:[],byId:{},q:'',scope:'',src:'',year:'',cat:'',nameOnly:false,shown:PAGE_SIZE,stack:[],view:'list',tokens:[],active:new Date().getFullYear(),scroll:0};
 
   /* ---------- util ---------- */
   function esc2(s){return (typeof esc==='function')?esc(s):String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -2477,7 +2491,7 @@ try{
 
   /* ---------- indeks seluruh data ---------- */
   function mk(key,r,i,origin,yr){
-    var it={id:S.all.length,key:key,r:r,i:i,origin:origin,sk:origin==='arsip'?'arsip':key};
+    var it={id:S.all.length,key:key,r:r,i:i,origin:origin,sk:origin==='arsip'?'arsipInv':key};
     it.label=origin==='arsip'?LABEL.arsipInv:(key==='activity'?LABEL.activity:((typeof modules!=='undefined'&&modules[key]&&modules[key].title)||LABEL[key]||humanize(key)));
     it.year=yr||yearOf(r)||0;
     it.group=(origin==='arsip'||key==='barangruangan'||(it.year&&it.year<S.active))?'lama':'baru';
@@ -2498,7 +2512,7 @@ try{
       ys[y].forEach(function(r,i){if(r&&typeof r==='object')mk('inventaris',r,i,'arsip',Number(y))});
     });
     S.all.forEach(function(it){if(it.origin==='arsip'&&it.r._id&&!S.byId[it.r._id])S.byId[it.r._id]=it});
-    S.all.forEach(function(it){it.hay=hay(it);it.ttl=title(it).toLowerCase();it.kd=String(it.r.kode||it.r.nomor||'').toLowerCase()});
+    S.all.forEach(function(it){it.hay=hay(it);it.ttl=title(it).toLowerCase();it.kd=String(it.r.kode||it.r.nomor||'').toLowerCase();it.cat=catOf(it);it.nh=[it.ttl,it.kd,String(it.r.nama||'').toLowerCase(),String(it.r.barang||'').toLowerCase()].join(' \u2022 ')});
   }
   function hay(it){
     var r=it.r,p=[it.label];
@@ -2519,13 +2533,13 @@ try{
   function score(it,tokens){
     var s=0;
     for(var i=0;i<tokens.length;i++){
-      var t=tokens[i];if(it.hay.indexOf(t)<0)return -1;
+      var t=tokens[i];if((S.nameOnly?it.nh:it.hay).indexOf(t)<0)return -1;
       s+=1;if(it.ttl.indexOf(t)>-1)s+=5;if(it.kd.indexOf(t)>-1)s+=3;if(it.kd===t)s+=10;
     }
     return s;
   }
   function snippet(it,tokens){
-    if(!tokens.length)return '';
+    if(!tokens.length||S.nameOnly)return '';
     var r=it.r,keys=[],seen={};
     if(typeof modules!=='undefined'&&modules[it.key]&&it.key!=='activity')modules[it.key].fields.forEach(function(f){keys.push(f[0]);seen[f[0]]=1});
     Object.keys(r).forEach(function(k){if(k[0]!=='_'&&!seen[k])keys.push(k)});
@@ -2550,7 +2564,7 @@ try{
     return h;
   }
   function srcOptions(){
-    var c={},lab={};S.all.forEach(function(it){c[it.sk]=(c[it.sk]||0)+1;lab[it.sk]=it.label});
+    var c={},lab={};S.all.forEach(function(it){if(S.cat&&it.cat!==S.cat)return;c[it.sk]=(c[it.sk]||0)+1;lab[it.sk]=it.label});
     return Object.keys(c).sort(function(a,b){return c[b]-c[a]}).map(function(k){return '<option value="'+esc2(k)+'"'+(S.src===k?' selected':'')+'>'+esc2(lab[k])+' ('+c[k]+')</option>'}).join('');
   }
   function yearOptions(){
@@ -2563,14 +2577,17 @@ try{
     $('modalTitle').textContent='Pencarian Global';
     $('saveBtn').style.display='none';
     $('modalBody').innerHTML='<input id="v62Q" class="v61-search-input" placeholder="Cari apa saja: nama barang, kode, ruangan, gedung, peminjam, nomor surat, catatan, tahun…" autocomplete="off" value="'+esc2(S.q)+'">'
+      +'<div id="v62Cats" class="v62-cats"></div>'
       +'<div class="v62-filters"><select id="v62Scope" aria-label="Data baru atau lama"><option value="">Data baru &amp; lama</option><option value="baru"'+(S.scope==='baru'?' selected':'')+'>Hanya data baru (tahun berjalan)</option><option value="lama"'+(S.scope==='lama'?' selected':'')+'>Hanya data lama</option></select>'
       +'<select id="v62Src" aria-label="Jenis data"><option value="">Semua jenis data</option>'+srcOptions()+'</select>'
       +'<select id="v62Year" aria-label="Tahun"><option value="">Semua tahun</option>'+yearOptions()+'</select></div>'
+      +'<label class="v62-chk"><input type="checkbox" id="v62Name"'+(S.nameOnly?' checked':'')+'> Cocokkan nama saja (abaikan lokasi, catatan, dan kolom lain) — pas untuk menghitung jumlah barang</label>'
       +'<div id="v62Meta" class="v62-meta"></div><div id="v62Res"></div>';
     wide(true);
     $('modal').classList.add('show');
     var q=$('v62Q'),t=null;
     q.addEventListener('input',function(){clearTimeout(t);t=setTimeout(function(){S.q=q.value;S.shown=PAGE_SIZE;run()},120)});
+    $('v62Name').addEventListener('change',function(){S.nameOnly=this.checked;S.shown=PAGE_SIZE;run()});
     [['v62Scope','scope'],['v62Src','src'],['v62Year','year']].forEach(function(p){$(p[0]).addEventListener('change',function(){S[p[1]]=this.value;S.shown=PAGE_SIZE;run()})});
     run();
   }
@@ -2603,26 +2620,40 @@ try{
     var loc=tally(st,function(it){var r=it.r,rm=r.ruanganId&&S.byId[r.ruanganId],g=r.gedungId&&S.byId[r.gedungId];var n=(rm&&rm.r.nama)||r.lokasi||r.ruanganNama||'';var gn=(g&&g.r.nama)||r.gedungNama||'';return n?(gn?n+' — '+gn:n):(gn||'Belum ada lokasi')});
     var kon=tally(st,function(it){return it.r.kondisi});
     var thn=tally(st,function(it){var y=it.year;return y?String(y):'Tahun tidak diketahui'});
-    var allq=0,rus=0;st.forEach(function(it){allq+=qty(it.r)});
+    var hint='';
+    if(!S.nameOnly&&S.tokens.length){
+      var nmTot=0;st.forEach(function(it){var ok=S.tokens.every(function(t){return it.nh.indexOf(t)>-1});if(ok)nmTot+=qty(it.r)});
+      if(nmTot!==total)hint='<div class="v62-hint">Hanya <b>'+nmTot+'</b> '+esc2(unit)+' yang <b>namanya</b> mengandung kata kunci; sisanya cocok karena lokasi/ruangan/catatannya (misalnya barang yang ada di “Lab Komputer”). <button class="btn smallbtn primary" onclick="v62.nameOnly()">Hitung nama saja</button></div>';
+    }
     return '<div class="v62-sum"><div class="v62-sumtotal"><span>Total ditemukan</span><b>'+total+'</b><span>'+esc2(unit)+' ('+st.length+' baris data inventaris &amp; barang lama)</span></div>'
-      +'<div class="v62-sumgrid">'+tbl('Per lokasi',loc,true)+tbl('Per kondisi',kon,false)+tbl('Per tahun perolehan',thn,true)+'</div>'
+      +hint+'<div class="v62-sumgrid">'+tbl('Per lokasi',loc,true)+tbl('Per kondisi',kon,false)+tbl('Per tahun perolehan',thn,true)+'</div>'
       +'<div class="v62-sumnote">Dihitung dari data inventaris tahun berjalan dan barang lama yang cocok dengan kata kunci &amp; filter. Arsip tahun lalu, transaksi, dan aset yang sudah dihapuskan tidak dihitung agar tidak dobel. Periksa daftar di bawah bila kata kunci mencakup barang lain.</div></div>';
+  }
+  function renderCats(cnt){
+    var el=$('v62Cats');if(!el)return;
+    var h='<button class="v62-cat'+(!S.cat?' on':'')+'" onclick="v62.cat(\'\')">Semua <b>'+(cnt._all||0)+'</b></button>';
+    CATS.forEach(function(c){var n=cnt[c[0]]||0;if(!n&&S.cat!==c[0])return;h+='<button class="v62-cat'+(S.cat===c[0]?' on':'')+'" onclick="v62.cat(\''+c[0]+'\')">'+esc2(c[1])+' <b>'+n+'</b></button>'});
+    el.innerHTML=h;
   }
   function run(){
     var res=$('v62Res'),meta=$('v62Meta');if(!res)return;
     var tokens=S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);S.tokens=tokens;
-    if(!tokens.length&&!S.scope&&!S.src&&!S.year){meta.textContent='';res.innerHTML=summary();return}
-    var hits=[];
+    var hits=[],cnt={_all:0};
     S.all.forEach(function(it){
-      if(S.scope&&it.group!==S.scope)return;if(S.src&&it.sk!==S.src)return;if(S.year&&String(it.year)!==S.year)return;
-      var sc=score(it,tokens);if(sc>=0)hits.push({it:it,sc:sc});
+      if(S.scope&&it.group!==S.scope)return;if(S.year&&String(it.year)!==S.year)return;
+      var sc=score(it,tokens);if(sc<0)return;
+      cnt._all++;cnt[it.cat]=(cnt[it.cat]||0)+1;
+      if(S.cat&&it.cat!==S.cat)return;if(S.src&&it.sk!==S.src)return;
+      hits.push({it:it,sc:sc});
     });
+    renderCats(cnt);
+    if(!tokens.length&&!S.scope&&!S.src&&!S.year&&!S.cat){meta.textContent='';res.innerHTML=summary();return}
     hits.sort(function(a,b){if(b.sc!==a.sc)return b.sc-a.sc;var x=String(a.it.r.tanggal||''),y=String(b.it.r.tanggal||'');return x<y?1:x>y?-1:0});
     S.hits=hits;
     var n=hits.length,shown=Math.min(n,S.shown);
     meta.innerHTML=n?('Ditemukan <b>'+n+'</b> data'+(n>shown?' — menampilkan '+shown:'')+'.'):'';
     if(!n){res.innerHTML='<div class="empty">Tidak ada data yang cocok'+(S.q?' untuk “'+esc2(S.q)+'”':'')+'.<br><small>Coba kata yang lebih singkat, kurangi jumlah kata, atau ubah filter di atas.</small></div>';return}
-    var h=tokens.length?summaryPanel(hits):'';
+    var h=(tokens.length||S.cat==='barang')?summaryPanel(hits):'';
     for(var i=0;i<shown;i++){
       var it=hits[i].it;
       h+='<button class="v62-item" onclick="v62.open('+it.id+')"><div class="v62-row"><div style="min-width:0"><div class="v62-title">'+hl(title(it),S.tokens)+'</div><div class="v62-sub">'+hl(sub(it),S.tokens)+'</div></div><div class="v62-badges">'+badges(it)+'</div></div>'+snippet(it,S.tokens)+'</button>';
@@ -2725,7 +2756,14 @@ try{
     open:function(id){if(S.view==='list'){var mb=document.querySelector('#modal .modalbox');S.scroll=mb?mb.scrollTop:0}detail(id)},
     back:function(){S.stack.pop();if(S.stack.length)detail(S.stack[S.stack.length-1],false);else showSearch()},
     more:function(){S.shown+=PAGE_SIZE;var mb=document.querySelector('#modal .modalbox');S.scroll=mb?mb.scrollTop:0;run()},
-    src:function(k){S.src=k;S.shown=PAGE_SIZE;showSearch()},
+    src:function(k){S.src=k;S.cat='';S.shown=PAGE_SIZE;showSearch()},
+    cat:function(k){
+      S.cat=k;S.src='';S.nameOnly=!!CAT_NAME_ONLY[k];S.shown=PAGE_SIZE;
+      var sel=$('v62Src');if(sel)sel.innerHTML='<option value="">Semua jenis data</option>'+srcOptions();
+      var c=$('v62Name');if(c)c.checked=S.nameOnly;
+      run();
+    },
+    nameOnly:function(){S.nameOnly=true;S.shown=PAGE_SIZE;var c=$('v62Name');if(c)c.checked=true;run()},
     scope:function(k){S.scope=k;S.shown=PAGE_SIZE;showSearch()},
     go:function(id){
       var it=S.all[id];if(!it)return;var p=pageFor(it);if(!p)return;
@@ -2746,7 +2784,7 @@ try{
 
   /* ---------- pasang menggantikan pencarian lama ---------- */
   window.v61OpenSearch=function(){
-    S.q='';S.scope='';S.src='';S.year='';S.shown=PAGE_SIZE;S.scroll=0;
+    S.q='';S.scope='';S.src='';S.year='';S.cat='';S.nameOnly=false;S.shown=PAGE_SIZE;S.scroll=0;
     buildIndex();showSearch();
     var q=$('v62Q');if(q)q.focus();
   };
@@ -2756,4 +2794,220 @@ try{
 })();
 
 </script>
+<script id="v7-penomoran-otomatis">
+/* SIPRAS V7 — Penomoran inventaris otomatis (memuat kode ruang) + kode ikut berpindah saat mutasi. Input manual tetap bisa. */
+(function(){
+  'use strict';
+  var DEF_TPL='{SEKOLAH}/{AKUN}/{RUANG}/{TAHUN}/{URUT}';
+  var AKUN={A:'1.3.1',B:'1.3.2',C:'1.3.3',D:'1.3.4',E:'1.3.5',F:'1.3.6'};
+  function $(id){return document.getElementById(id)}
+  function E(s){return (typeof esc==='function')?esc(s):String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function isOn(v){return v===true||v==='1'||v===1||v==='true'}
+  function cfg(){db.settings=db.settings||{};var c=db.settings.penomoran=db.settings.penomoran||{};if(!c.template)c.template=DEF_TPL;c.digit=Number(c.digit)||4;return c}
+  function activeYear(){return Number((db.years&&db.years.activeYear)||(db.profile&&db.profile.year)||new Date().getFullYear())}
+  function yFromDate(s){var m=/^(\d{4})-/.exec(String(s||''));return m?Number(m[1]):0}
+  function yearOf(a){return Number(a.tahunPerolehan||a.tahunInventaris||a.tahun)||yFromDate(a.tanggalPerolehan||a.tanggal)||activeYear()}
+  function kibOf(a){var m=/^\s*([A-F])\b/.exec(String(a.kib||''));if(m)return m[1];var k=String(a.kategori||'');return k==='Tanah'?'A':(k==='Bangunan'?'C':'B')}
+  function clean(s){return String(s==null?'':s).trim().replace(/\s+/g,'-')}
+  function roomOf(a){var id=a&&a.ruanganId;return id?rows('ruangan').find(function(r){return r._id===id}):null}
+  function lists(){
+    var L=[rows('inventaris')],act=db.years&&db.years.years&&db.years.years[activeYear()];
+    if(Array.isArray(act)&&act!==L[0])L.push(act);
+    return L;
+  }
+  function allCopies(){
+    var out=rows('inventaris').slice();
+    Object.keys((db.years&&db.years.years)||{}).forEach(function(y){var arr=db.years.years[y];if(Array.isArray(arr))out=out.concat(arr)});
+    return out;
+  }
+  function nextReg(k,y){
+    var mx=0;allCopies().forEach(function(a){if(a&&kibOf(a)===k&&yearOf(a)===y){var n=Number(a.noRegister);if(isFinite(n)&&n>mx)mx=n}});
+    return mx+1;
+  }
+  function build(a,room,reg){
+    var c=cfg(),g=room&&rows('gedung').find(function(x){return x._id===room.gedungId}),k=kibOf(a);
+    var map={SEKOLAH:clean(db.settings.codePrefix||'SMPN2'),AKUN:AKUN[k],KIB:k,RUANG:clean(room&&room.kode)||'XX',GEDUNG:clean(g&&g.kode)||'XX',TAHUN:String(yearOf(a)),URUT:String(reg).padStart(c.digit,'0')};
+    return c.template.replace(/\{(\w+)\}/g,function(m,t){var v=map[t.toUpperCase()];return v!==undefined?v:m});
+  }
+  /* Hitung ulang kode semua barang ber-kode otomatis (dipanggil setiap data disimpan) */
+  function ensure(){
+    try{
+      if(!db||!db.data)return;
+      var L=lists(),taken={},regBy={};
+      L.forEach(function(l){l.forEach(function(a){if(!a)return;
+        if(a.kodeAuto==='0'||a.kodeAuto==='false')a.kodeAuto=false;else if(isOn(a.kodeAuto))a.kodeAuto=true;
+        if(a.noRegister!==undefined&&a.noRegister!==''&&a.noRegister!==null)a.noRegister=Number(a.noRegister);else if(a.noRegister==='')delete a.noRegister;
+      })});
+      L.forEach(function(l){l.forEach(function(a){if(a&&a.kodeAuto!==true&&a.kode)taken[a.kode]=a.assetId||a._id})});
+      L.forEach(function(l){l.forEach(function(a){
+        if(!a||a.kodeAuto!==true)return;
+        var aid=a.assetId||a._id;
+        if(!(a.noRegister>0)){a.noRegister=regBy[aid]||nextReg(kibOf(a),yearOf(a))}
+        regBy[aid]=a.noRegister;
+        var base=build(a,roomOf(a),a.noRegister),cand=base,n=1;
+        while(taken[cand]&&taken[cand]!==aid)cand=base+'-'+(++n);
+        taken[cand]=aid;a.kode=cand;
+      })});
+    }catch(e){if(window.console)console.warn('V7 penomoran:',e)}
+  }
+  var _save=saveDB;
+  saveDB=function(){ensure();return _save.apply(this,arguments)};
+  window.saveDB=saveDB;
+
+  /* ---------- form inventaris ---------- */
+  function enhanceInv(index){
+    var f=$('recordForm');if(!f||!f.elements.kode||!f.elements.kib||$('v7Auto'))return;
+    var r=(index==null?{}:(rows('inventaris')[index]||{})),isNew=(index==null);
+    var auto=isNew?true:(r.kodeAuto===true||isOn(r.kodeAuto));
+    var kodeEl=f.elements.kode,holder=kodeEl.closest('.field');
+    holder.insertAdjacentHTML('afterend','<div class="field full" id="v7Box"><label class="v62-chk"><input type="checkbox" id="v7Auto"'+(auto?' checked':'')+'> Kode otomatis — memuat kode ruang dan ikut berubah saat barang dimutasi</label><div id="v7Prev" class="small muted" style="margin-top:4px"></div><input type="hidden" name="kodeAuto" value="'+(auto?'1':'0')+'"><input type="hidden" name="noRegister" value="'+E(r.noRegister||'')+'"></div>');
+    function sync(){
+      var on=$('v7Auto').checked,prev=$('v7Prev');
+      f.elements.kodeAuto.value=on?'1':'0';
+      kodeEl.readOnly=on;
+      kodeEl.placeholder=on?'Dibuat otomatis saat disimpan':'Isi manual, atau kosongkan untuk kode standar';
+      if(!on){prev.textContent='Kode diisi manual dan tidak ikut berubah saat mutasi. Centang opsi di atas untuk kembali ke kode otomatis.';return}
+      var rm=f.elements.ruanganId&&rows('ruangan').find(function(x){return x._id===f.elements.ruanganId.value});
+      var tmp={kib:f.elements.kib.value,kategori:f.elements.kategori&&f.elements.kategori.value,tahunPerolehan:f.elements.tahunPerolehan&&f.elements.tahunPerolehan.value,tanggal:f.elements.tanggal&&f.elements.tanggal.value};
+      var reg=Number(r.noRegister)||nextReg(kibOf(tmp),yearOf(tmp));
+      prev.innerHTML='Hasil kode: <b>'+E(build(tmp,rm,reg))+'</b>'+(rm?'':' <span style="color:#96610c">(pilih ruangan untuk melengkapi kode ruang)</span>');
+    }
+    f.addEventListener('change',sync);f.addEventListener('input',sync);
+    sync();
+  }
+
+  /* ---------- form mutasi ---------- */
+  if(typeof modules!=='undefined'&&modules.mutasi&&!modules.mutasi.fields.some(function(x){return x[0]==='kodeBaru'})){
+    var pos=modules.mutasi.fields.findIndex(function(x){return x[0]==='lokasiTujuan'});
+    modules.mutasi.fields.splice(pos<0?modules.mutasi.fields.length:pos+1,0,['kodeBaru','Kode Setelah Mutasi','text']);
+  }
+  function assetByForm(f){var id=f.elements.assetId&&f.elements.assetId.value;return id?rows('inventaris').find(function(a){return a._id===id}):null}
+  function enhanceMut(index){
+    var f=$('recordForm');if(!f||!f.elements.lokasiTujuan||$('v7MutRoom'))return;
+    var old=(index==null?{}:(rows('mutasi')[index]||{})),holder=f.elements.lokasiTujuan.closest('.field');
+    var opts=rows('ruangan').map(function(r){var g=rows('gedung').find(function(x){return x._id===r.gedungId});return '<option value="'+E(r._id)+'"'+(old.ruanganTujuanId===r._id?' selected':'')+'>'+E(r.kode||'')+' · '+E(r.nama||'')+(g?' — '+E(g.nama):'')+'</option>'}).join('');
+    holder.insertAdjacentHTML('beforebegin','<div class="field full"><label>Ruangan Tujuan (pilih agar kode ruang pada nomor barang ikut berpindah)</label><select id="v7MutRoom" name="ruanganTujuanId"><option value="">— Tidak dipilih (tulis lokasi tujuan secara manual) —</option>'+opts+'</select><div id="v7MutInfo" class="small muted" style="margin-top:4px"></div><label class="v62-chk" id="v7ForceBox" style="display:none"><input type="checkbox" id="v7Force"> Ganti kode manual barang ini menjadi kode otomatis</label></div>');
+    if(f.elements.kodeBaru){f.elements.kodeBaru.readOnly=true;f.elements.kodeBaru.placeholder='Terisi otomatis setelah disimpan'}
+    function info(){
+      var sel=$('v7MutRoom'),box=$('v7MutInfo'),fb=$('v7ForceBox'),a=assetByForm(f),rm=rows('ruangan').find(function(x){return x._id===sel.value});
+      fb.style.display='none';
+      if(!rm){box.textContent='';return}
+      f.elements.lokasiTujuan.value=(rm.kode||'')+' · '+(rm.nama||'');
+      if(!a){box.textContent='Pilih aset yang dimutasi terlebih dahulu agar kode baru dapat ditampilkan.';return}
+      if(a.kodeAuto===true){
+        var nw=build(a,rm,a.noRegister||nextReg(kibOf(a),yearOf(a)));
+        box.innerHTML='Kode otomatis akan berubah: <b>'+E(a.kode)+'</b> → <b>'+E(nw)+'</b>';
+      }else{
+        fb.style.display='';
+        var on=$('v7Force').checked;
+        box.innerHTML=on?'Kode akan menjadi: <b>'+E(build(a,rm,nextReg(kibOf(a),yearOf(a))))+'</b>':'Kode <b>'+E(a.kode||'—')+'</b> diinput manual, sehingga tidak diubah.';
+      }
+    }
+    $('v7MutRoom').addEventListener('change',info);$('v7Force').addEventListener('change',info);
+    if(f.elements.assetId)f.elements.assetId.addEventListener('change',info);
+    info();
+    var sb=$('saveBtn'),orig=sb.onclick;
+    sb.onclick=function(){
+      var a=assetByForm(f),roomId=$('v7MutRoom').value,force=$('v7Force').checked,wasNew=(index==null),prevRoom=old.ruanganTujuanId||'';
+      var ret=orig.apply(this,arguments);
+      if($('modal').classList.contains('show'))return ret;
+      if(!a||!roomId||(!wasNew&&roomId===prevRoom))return ret;
+      moveAsset(a,roomId,force,wasNew?rows('mutasi').length-1:index);
+      return ret;
+    };
+  }
+  function moveAsset(a,roomId,force,recIndex){
+    var room=rows('ruangan').find(function(x){return x._id===roomId});if(!room)return;
+    var g=rows('gedung').find(function(x){return x._id===room.gedungId})||{},aid=a.assetId||a._id,cur=a;
+    lists().forEach(function(l){l.forEach(function(x){
+      if(!x||(x.assetId||x._id)!==aid)return;
+      x.ruanganId=room._id;x.ruanganNama=room.nama;x.ruanganKode=room.kode;
+      x.gedungId=room.gedungId;x.gedungNama=g.nama||room.gedungNama||'';x.gedungKode=g.kode||room.gedungKode||'';
+      x.lokasi=(room.kode||'')+' · '+(room.nama||'');
+      if(force)x.kodeAuto=true;
+    })});
+    var oldKode=a.kode;ensure();
+    var rec=rows('mutasi')[recIndex];if(rec)rec.kodeBaru=cur.kode||'';
+    if(typeof log==='function')log('Mutasi '+(cur.nama||cur.kode)+' ke ruang '+(room.kode||room.nama)+(oldKode!==cur.kode?' · kode '+oldKode+' → '+cur.kode:''));
+    saveDB();render();
+  }
+
+  /* ---------- pengadaan selesai → barang baru memakai kode otomatis ---------- */
+  function enhanceProc(){
+    var sb=$('saveBtn'),orig=sb&&sb.onclick;if(!orig||orig.__v7)return;
+    var w=function(){
+      var ids={};rows('inventaris').forEach(function(a){ids[a._id]=1});
+      var ret=orig.apply(this,arguments);
+      var fresh=rows('inventaris').filter(function(a){return !ids[a._id]&&a.asalPengadaanId&&a.kodeAuto===undefined});
+      if(fresh.length){
+        var set={};fresh.forEach(function(a){set[a.assetId||a._id]=1});
+        lists().forEach(function(l){l.forEach(function(x){if(x&&set[x.assetId||x._id])x.kodeAuto=true})});
+        saveDB();render();
+      }
+      return ret;
+    };
+    w.__v7=1;sb.onclick=w;
+  }
+
+  /* ---------- pasang ke form ---------- */
+  function wrapOpen(name){
+    var prev=window[name];if(typeof prev!=='function'||prev.__v7)return;
+    var w=function(){
+      var res=prev.apply(this,arguments),key=name==='openForm'?arguments[0]:'inventaris',idx=name==='openForm'?arguments[1]:arguments[0];
+      try{if(key==='inventaris')enhanceInv(idx);else if(key==='mutasi')enhanceMut(idx);else if(key==='pengadaan')enhanceProc()}catch(e){if(window.console)console.warn('V7 form:',e)}
+      return res;
+    };
+    w.__v7=1;window[name]=w;
+  }
+  wrapOpen('openForm');wrapOpen('v5OpenInventoryForm');
+
+  /* ---------- kartu pengaturan ---------- */
+  function exampleCode(){
+    var rm=rows('ruangan')[0],a={kib:'B - Peralatan dan Mesin',tahunPerolehan:activeYear()};
+    return build(a,rm,1);
+  }
+  function settingsCard(){
+    var c=cfg(),n=0;rows('inventaris').forEach(function(a){if(a.kodeAuto!==true)n++});
+    return '<div class="card" id="v7SetCard" style="margin-top:16px"><h3>Penomoran Otomatis Inventaris</h3>'
+      +'<div class="formgrid"><div class="field full"><label>Format nomor</label><input id="v7Tpl" value="'+E(c.template)+'" oninput="v7.ex()"><small class="muted">Kode yang bisa dipakai: <b>{SEKOLAH}</b> awalan sekolah, <b>{AKUN}</b> kode akun aset tetap (mis. 1.3.2 = Peralatan dan Mesin), <b>{KIB}</b> huruf KIB A–F, <b>{RUANG}</b> kode ruangan, <b>{GEDUNG}</b> kode gedung, <b>{TAHUN}</b> tahun perolehan, <b>{URUT}</b> nomor register (wajib ada).</small></div>'
+      +'<div class="field"><label>Jumlah digit nomor register</label><select id="v7Dig" onchange="v7.ex()">'+[3,4,5,6].map(function(d){return '<option'+(c.digit===d?' selected':'')+'>'+d+'</option>'}).join('')+'</select></div>'
+      +'<div class="field"><label>Contoh hasil</label><input id="v7Ex" readonly value="'+E(exampleCode())+'"></div></div>'
+      +'<div class="quick" style="margin-top:10px"><button class="btn primary" onclick="v7.saveTpl()">Simpan format</button><button class="btn" onclick="v7.resetTpl()">Kembalikan standar</button><button class="btn" onclick="v7.bulk()">Terapkan ke '+n+' barang yang belum otomatis</button></div>'
+      +'<div class="notice" style="margin-top:12px">Barang baru otomatis memakai format ini. Nomor register tetap seumur barang; saat mutasi hanya bagian kode ruang yang berganti. Barang lama dan barang berkode manual <b>tidak diubah</b> kecuali Anda menekan tombol terapkan. QR yang sudah dicetak masih berisi kode lama, jadi cetak ulang bila kode berubah.</div></div>';
+  }
+  var _render=render;
+  render=function(){
+    var r=_render.apply(this,arguments);
+    try{if(current==='pengaturan'&&!$('v7SetCard')&&$('content'))$('content').insertAdjacentHTML('beforeend',settingsCard())}catch(e){}
+    return r;
+  };
+  window.render=render;
+  window.v7={
+    ex:function(){
+      var c=cfg(),t=$('v7Tpl').value,d=$('v7Dig').value,o=c.template,od=c.digit;
+      c.template=t||DEF_TPL;c.digit=Number(d)||4;var s=exampleCode();c.template=o;c.digit=od;
+      $('v7Ex').value=s;
+    },
+    saveTpl:function(){
+      var t=($('v7Tpl').value||'').trim();
+      if(t.indexOf('{URUT}')<0){alert('Format harus memuat {URUT} agar setiap barang punya nomor unik.');return}
+      var n=0;lists()[0].forEach(function(a){if(a.kodeAuto===true)n++});
+      if(n&&!confirm('Format baru akan memperbarui kode '+n+' barang yang berkode otomatis. Lanjutkan?'))return;
+      var c=cfg();c.template=t;c.digit=Number($('v7Dig').value)||4;
+      if(saveDB()){if(typeof log==='function')log('Mengubah format penomoran otomatis inventaris');render()}
+    },
+    resetTpl:function(){var c=cfg();c.template=DEF_TPL;c.digit=4;saveDB();render()},
+    bulk:function(){
+      var todo=rows('inventaris').filter(function(a){return a.kodeAuto!==true&&a.assetStatus!=='Dihapuskan'});
+      if(!todo.length){alert('Semua barang sudah memakai kode otomatis.');return}
+      if(!confirm('Kode '+todo.length+' barang akan diganti ke format otomatis.\n\nQR yang sudah dicetak harus dicetak ulang. Disarankan membuat Backup terlebih dahulu. Lanjutkan?'))return;
+      var set={};todo.forEach(function(a){set[a.assetId||a._id]=1});
+      lists().forEach(function(l){l.forEach(function(x){if(x&&set[x.assetId||x._id])x.kodeAuto=true})});
+      if(saveDB()){if(typeof log==='function')log('Menerapkan kode otomatis ke '+todo.length+' barang');render()}
+    },
+    _build:build,_ensure:ensure
+  };
+})();
+</script>
+
 </body></html>
