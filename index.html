@@ -2910,6 +2910,59 @@ try{
 }catch(err){console.error('SIPRAS V6.3 gagal dimuat',err)}
 })();
 </script>
+<script id="v64-penyimpanan-idb">
+/* ================= SIPRAS V6.4 — PENYIMPANAN BESAR (IndexedDB) =================
+   Masalah: localStorage browser hanya ± 5 MB (dan dibagi dengan semua aplikasi di alamat github.io yang sama).
+   Solusi: data utama juga disimpan di IndexedDB (kapasitas jauh lebih besar). Data lama otomatis dipindahkan.
+   localStorage tetap dipakai sebagai salinan cadangan selama masih muat. */
+(function(){
+try{
+  if(!window.indexedDB)return;
+  const DBN='sipras_idb_v1',OS='kv',MSG='Penyimpanan perangkat penuh atau tidak tersedia. Segera unduh backup, lalu kosongkan ruang penyimpanan perangkat.';
+  let idb=null,failed=false,pending=null,busy=false,warned=false;
+  function open(){return new Promise((res,rej)=>{const r=indexedDB.open(DBN,1);r.onupgradeneeded=()=>r.result.createObjectStore(OS);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'))})}
+  const idbGet=k=>new Promise((res,rej)=>{const q=idb.transaction(OS,'readonly').objectStore(OS).get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
+  const idbPut=(k,v)=>new Promise((res,rej)=>{const tx=idb.transaction(OS,'readwrite');tx.objectStore(OS).put(v,k);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)});
+  const idbDel=k=>new Promise((res,rej)=>{const tx=idb.transaction(OS,'readwrite');tx.objectStore(OS).delete(k);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)});
+  async function flush(){
+    if(busy||!idb)return;busy=true;
+    try{while(pending){const rec=pending;pending=null;await idbPut(STORE,rec)}}
+    catch(e){failed=true;console.error('IndexedDB gagal menyimpan',e);if(!warned){warned=true;alert(MSG)}}
+    busy=false;
+  }
+  window.saveDB=function(){
+    let json;try{db._savedAt=Date.now();json=JSON.stringify(db)}catch(e){return false}
+    let ls=true;try{localStorage.setItem(STORE,json)}catch(e){ls=false}
+    if(failed){if(!ls){if(!warned){warned=true;alert(MSG)}return false}return true}
+    pending={at:db._savedAt,json:json};flush();
+    if(!ls){try{localStorage.removeItem(STORE)}catch(e){}}
+    return true;
+  };
+  window.clearData=function(){
+    if(!confirm('Yakin menghapus seluruh data SIPRAS dari browser ini? Buat backup terlebih dahulu.'))return;
+    pending=null;try{localStorage.removeItem(STORE)}catch(e){}
+    (idb?idbDel(STORE):Promise.resolve()).catch(()=>{}).then(()=>{db=loadDB();render()});
+  };
+  (async function(){
+    try{idb=await open()}catch(e){failed=true;console.error('IndexedDB tidak tersedia',e);return}
+    try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+    let rec=null;try{rec=await idbGet(STORE)}catch(e){}
+    const localAt=db&&db._savedAt||0;
+    if(rec&&rec.json&&rec.at>localAt){
+      try{
+        const x=JSON.parse(rec.json);
+        x.profile=x.profile||emptyDB().profile;x.data=x.data||{};x.activity=Array.isArray(x.activity)?x.activity:[];x.settings=x.settings||{};
+        db=x;if(typeof render==='function')render();
+      }catch(e){console.error('Data IndexedDB rusak',e)}
+    }else if(localAt||(db&&Object.keys(db.data||{}).length)){
+      let json;try{json=JSON.stringify(db)}catch(e){json=null}
+      if(json&&!pending)pending={at:localAt||Date.now(),json:json};
+    }
+    flush();
+  })();
+}catch(err){console.error('SIPRAS V6.4 gagal dimuat',err)}
+})();
+</script>
 <script id="nav-groups-js">
 (function(){
   var nav=document.getElementById('nav'); if(!nav) return;
