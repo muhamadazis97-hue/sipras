@@ -2425,6 +2425,8 @@ try{
     ['mutasi','Mutasi / Perpindahan Barang','LAPORAN MUTASI BARANG'],
     ['kerusakan','Laporan Kerusakan','LAPORAN KERUSAKAN SARANA DAN PRASARANA'],
     ['pemeliharaan','Pemeliharaan','LAPORAN PEMELIHARAAN SARANA DAN PRASARANA'],
+    ['program','Program Kerja Sarpras','LAPORAN PROGRAM KERJA SARANA DAN PRASARANA'],
+    ['anggaran','Anggaran & RAB (Rencana Anggaran Biaya)','LAPORAN ANGGARAN DAN RENCANA ANGGARAN BIAYA (RAB) SARANA DAN PRASARANA'],
     ['pengadaan','Pengadaan Barang','LAPORAN PENGADAAN BARANG'],
     ['penghapusan','Penghapusan Aset','LAPORAN USULAN PENGHAPUSAN ASET'],
     ['peminjaman','Peminjaman Barang','LAPORAN PEMINJAMAN BARANG'],
@@ -2441,13 +2443,15 @@ try{
     kondisi:[['kondisi','Kondisi']],
     kerusakan:[['status','Status'],['prioritas','Prioritas']],
     pemeliharaan:[['status','Status'],['jenis','Jenis Kegiatan']],
+    program:[['status','Status']],
+    anggaran:[['sumber','Sumber Dana']],
     pengadaan:[['status','Status']],
     penghapusan:[['status','Status']],
     peminjaman:[['status','Status']]
   };
   const GEDUNG_TYPES=['inventaris','prasarana'];
   const LAW_TYPES=['ringkasan','gabungan','inventaris','prasarana'];
-  const WIDE=['stockopname','mutasi','kerusakan','pemeliharaan','pengadaan','peminjaman','monitoring','gabungan','inventaris'];
+  const WIDE=['program','anggaran','stockopname','mutasi','kerusakan','pemeliharaan','pengadaan','peminjaman','monitoring','gabungan','inventaris'];
   const LATAR={
     ringkasan:'Ringkasan eksekutif ini menyajikan gambaran singkat keadaan sarana dan prasarana sekolah beserta kegiatan pengelolaannya agar mudah dipahami pimpinan.',
     gabungan:'Laporan gabungan ini menghimpun seluruh kegiatan pengelolaan sarana dan prasarana, mulai dari keadaan prasarana dan sarana, pemeriksaan fisik, kondisi, mutasi, kerusakan, pemeliharaan, pengadaan, penghapusan, hingga peminjaman, dalam satu dokumen.',
@@ -2458,6 +2462,8 @@ try{
     mutasi:'Perpindahan barang antarruangan atau antarunit perlu dicatat agar lokasi dan penanggung jawab barang selalu sesuai dengan keadaan sebenarnya.',
     kerusakan:'Kerusakan sarana dan prasarana dapat mengganggu kelancaran pembelajaran sehingga perlu dilaporkan dan ditindaklanjuti secara cepat dan terdokumentasi.',
     pemeliharaan:'Pemeliharaan yang terencana dan terdokumentasi menjaga umur manfaat sarana dan prasarana serta menekan biaya perbaikan besar.',
+    program:'Program kerja sarana dan prasarana disusun agar pengelolaan aset sekolah terarah, terukur, dan dapat dievaluasi capaiannya.',
+    anggaran:'Rencana Anggaran Biaya (RAB) memuat rincian kebutuhan belanja sarana dan prasarana sebagai dasar penyusunan RKT/RKAS/ARKAS dan pertanggungjawaban penggunaan anggaran.',
     pengadaan:'Pengadaan barang dilaksanakan untuk memenuhi kebutuhan sarana sekolah sesuai perencanaan dan ketersediaan anggaran.',
     penghapusan:'Aset yang sudah tidak layak pakai perlu diusulkan penghapusannya sesuai prosedur agar pencatatan aset sekolah tetap akurat.',
     peminjaman:'Peminjaman barang inventaris perlu dikendalikan agar barang yang keluar dapat dipantau, dikembalikan tepat waktu, dan terjaga kondisinya.',
@@ -2473,6 +2479,8 @@ try{
     mutasi:'melaporkan seluruh perpindahan barang pada periode laporan sebagai bahan penertiban lokasi barang.',
     kerusakan:'melaporkan kerusakan yang terjadi, tingkat prioritas, status penanganan, dan perkiraan biayanya.',
     pemeliharaan:'melaporkan kegiatan pemeliharaan yang telah dan akan dilaksanakan beserta biayanya.',
+    program:'melaporkan rencana dan capaian program kerja sarana dan prasarana beserta serapan anggarannya.',
+    anggaran:'menyajikan rincian anggaran biaya (RAB) per kegiatan, rekapitulasi menurut sumber dana dan kode ARKAS, serta total kebutuhan anggaran.',
     pengadaan:'melaporkan usulan dan realisasi pengadaan barang beserta anggarannya.',
     penghapusan:'melaporkan usulan penghapusan aset beserta alasan dan statusnya.',
     peminjaman:'melaporkan peminjaman barang inventaris, status pengembalian, dan keterlambatan.',
@@ -2773,9 +2781,62 @@ try{
     return {secs,recs:rec,n:mo.length};
   };
 
+  function terbilang(n){
+    n=Math.floor(Math.abs(Number(n)||0));const w=['','satu','dua','tiga','empat','lima','enam','tujuh','delapan','sembilan','sepuluh','sebelas'];
+    const t=n=>{if(n<12)return w[n];if(n<20)return t(n-10)+' belas';if(n<100)return t(Math.floor(n/10))+' puluh'+(n%10?' '+t(n%10):'');if(n<200)return 'seratus'+(n%100?' '+t(n%100):'');if(n<1000)return t(Math.floor(n/100))+' ratus'+(n%100?' '+t(n%100):'');if(n<2000)return 'seribu'+(n%1000?' '+t(n%1000):'');if(n<1e6)return t(Math.floor(n/1000))+' ribu'+(n%1000?' '+t(n%1000):'');if(n<1e9)return t(Math.floor(n/1e6))+' juta'+(n%1e6?' '+t(n%1e6):'');if(n<1e12)return t(Math.floor(n/1e9))+' miliar'+(n%1e9?' '+t(n%1e9):'');return t(Math.floor(n/1e12))+' triliun'+(n%1e12?' '+t(n%1e12):'')};
+    const r=n===0?'nol':t(n);return r.charAt(0).toUpperCase()+r.slice(1)+' rupiah';
+  }
+
+  B.program=function(c){
+    let pr=rows('program');
+    if(c.from||c.to){const y1=c.from?+c.from.slice(0,4):-Infinity,y2=c.to?+c.to.slice(0,4):Infinity;pr=pr.filter(r=>!r.tahun||(+r.tahun>=y1&&+r.tahun<=y2))}
+    pr=applyFlt(c,'program',pr).slice().sort((a,b)=>String(a.tahun||'').localeCompare(String(b.tahun||''))||String(a.program||'').localeCompare(String(b.program||''),'id'));
+    const ang=sumF(pr,'anggaran'),rea=sumF(pr,'realisasi'),sel=pr.filter(x=>x.status==='Selesai'),blm=pr.filter(x=>x.status!=='Selesai');
+    const serap=x=>Number(x.anggaran||0)?pct(Number(x.realisasi||0),Number(x.anggaran||0)):'-';
+    const secs=[];
+    secs.push(['RINGKASAN PROGRAM KERJA',nar('Terdapat '+pr.length+' program/kegiatan: '+sel.length+' selesai ('+pct(sel.length,pr.length)+') dan '+blm.length+' belum selesai. Rencana anggaran Rp '+num(ang)+' dengan realisasi Rp '+num(rea)+' (serapan '+pct(rea,ang)+').')+
+      tbl(['Uraian','Keterangan'],[['Jumlah program / kegiatan',pr.length],['Program selesai',sel.length+' ('+pct(sel.length,pr.length)+')'],['Program berjalan / belum dimulai / tertunda',blm.length],['Total rencana anggaran (Rp)',num(ang)],['Total realisasi (Rp)',num(rea)],['Serapan anggaran',pct(rea,ang)],['Sisa anggaran belum terealisasi (Rp)',num(ang-rea)]],['',''])]);
+    const gs=group(pr,x=>x.status),gp=group(pr,x=>x.pj);
+    secs.push(['REKAPITULASI PROGRAM KERJA',cap('A. Menurut Status')+tbl(['No','Status','Jumlah','Rencana Anggaran (Rp)','Realisasi (Rp)'],keys(gs).map((k,i)=>[i+1,k,gs[k].length,num(sumF(gs[k],'anggaran')),num(sumF(gs[k],'realisasi'))]),['center','','center','right','right'],['','JUMLAH',pr.length,num(ang),num(rea)])+
+      cap('B. Menurut Penanggung Jawab')+tbl(['No','Penanggung Jawab','Jumlah Program','Selesai','Rencana Anggaran (Rp)','Realisasi (Rp)'],keys(gp).map((k,i)=>[i+1,k,gp[k].length,hasil(gp[k],'status','Selesai'),num(sumF(gp[k],'anggaran')),num(sumF(gp[k],'realisasi'))]),['center','','center','center','right','right'],['','JUMLAH',pr.length,sel.length,num(ang),num(rea)])]);
+    secs.push(['PROGRAM YANG BELUM SELESAI / TERTUNDA',tbl(['No','Program / Kegiatan','Waktu','Penanggung Jawab','Status','Rencana (Rp)','Realisasi (Rp)'],blm.map((x,i)=>[i+1,x.program,x.waktu,x.pj,x.status,num(x.anggaran),num(x.realisasi)]),['center','','','','','right','right'])]);
+    if(c.rinci){
+      secs.push(['DAFTAR RINCI PROGRAM KERJA',tbl(['No','Tahun','Program / Kegiatan','Indikator','Target','Waktu','Penanggung Jawab','Rencana (Rp)','Realisasi (Rp)','Serapan','Status'],pr.map((x,i)=>[i+1,x.tahun,x.program,x.indikator,x.target,x.waktu,x.pj,num(x.anggaran),num(x.realisasi),serap(x),x.status]),['center','center','','','','','','right','right','right',''],['','','','','','','JUMLAH',num(ang),num(rea),pct(rea,ang),''])]);
+      secs.push(['TUJUAN DAN EVALUASI PROGRAM',tbl(['No','Program / Kegiatan','Tujuan','Evaluasi'],pr.map((x,i)=>[i+1,x.program,x.tujuan,x.evaluasi]),['center','','',''])]);
+    }
+    const rec=[pr.length?'Capaian program kerja: '+sel.length+' dari '+pr.length+' program ('+pct(sel.length,pr.length)+') telah selesai.':'Belum ada program kerja pada periode ini.'];
+    if(ang)rec.push('Serapan anggaran program sebesar '+pct(rea,ang)+' dari rencana Rp '+num(ang)+'.');
+    const td=hasil(pr,'status','Tertunda');if(td)rec.push('Menetapkan jadwal baru dan penyebab keterlambatan untuk '+td+' program yang tertunda.');
+    const noEv=pr.filter(x=>x.status==='Selesai'&&!x.evaluasi).length;if(noEv)rec.push('Melengkapi evaluasi pada '+noEv+' program yang telah selesai.');
+    rec.push('Menyusun program kerja tahun berikutnya berdasarkan hasil evaluasi dan hasil Rapor Pendidikan.');
+    return {secs,recs:rec,n:pr.length};
+  };
+
+  B.anggaran=function(c){
+    const ag=get(c,'anggaran'),tot=x=>Number(x.total||(Number(x.volume||0)*Number(x.harga||0))),T=a=>a.reduce((n,x)=>n+tot(x),0),G=T(ag);
+    const gk=group(ag,x=>x.kegiatan),gs=group(ag,x=>x.sumber),ga=group(ag,x=>x.kodearkas);
+    const secs=[];
+    secs.push(['RINGKASAN ANGGARAN',nar('Rencana anggaran biaya mencakup '+Object.keys(gk).length+' kegiatan dengan '+ag.length+' uraian belanja. Total kebutuhan anggaran sebesar Rp '+num(G)+'.')+
+      tbl(['Uraian','Keterangan'],[['Jumlah kegiatan',Object.keys(gk).length],['Jumlah uraian belanja',ag.length],['Total anggaran (Rp)',num(G)],['Terbilang',terbilang(G)]],['',''])]);
+    secs.push(['REKAPITULASI ANGGARAN',
+      cap('A. Menurut Kegiatan')+tbl(['No','Kegiatan','Jumlah Uraian','Jumlah (Rp)','Persentase'],keys(gk).map((k,i)=>[i+1,k,gk[k].length,num(T(gk[k])),pct(T(gk[k]),G)]),['center','','center','right','right'],['','JUMLAH',ag.length,num(G),G?'100%':'0%'])+
+      cap('B. Menurut Sumber Dana')+tbl(['No','Sumber Dana','Jumlah Uraian','Jumlah (Rp)','Persentase'],keys(gs).map((k,i)=>[i+1,k,gs[k].length,num(T(gs[k])),pct(T(gs[k]),G)]),['center','','center','right','right'],['','JUMLAH',ag.length,num(G),G?'100%':'0%'])+
+      cap('C. Menurut Kode Referensi ARKAS')+tbl(['No','Kode ARKAS','Jumlah Uraian','Jumlah (Rp)'],keys(ga).map((k,i)=>[i+1,k,ga[k].length,num(T(ga[k]))]),['center','','center','right'],['','JUMLAH',ag.length,num(G)])]);
+    if(c.rinci){
+      const body=keys(gk).map((k,i)=>{const a=gk[k];return cap(String.fromCharCode(65+(i%26))+'. '+k)+tbl(['No','Uraian Belanja','Volume','Satuan','Harga Satuan (Rp)','Jumlah (Rp)','Kode ARKAS','Sumber Dana','Keterangan'],a.map((x,j)=>[j+1,x.uraian,x.volume,x.satuan,num(x.harga),num(tot(x)),x.kodearkas,x.sumber,x.catatan]),['center','','center','','right','right','','',''],['','','','','SUBTOTAL',num(T(a)),'','',''])}).join('');
+      secs.push(['RINCIAN ANGGARAN BIAYA (RAB)',(body||tbl(['Uraian'],[]))+'<p><b>TOTAL RENCANA ANGGARAN BIAYA: Rp '+num(G)+'</b></p><p><b>Terbilang:</b> <i>'+esc(terbilang(G))+'</i></p>']);
+    }
+    const rec=['Total kebutuhan anggaran sarana dan prasarana pada periode ini sebesar Rp '+num(G)+'.'];
+    const top=keys(gk).sort((a,b)=>T(gk[b])-T(gk[a]))[0];if(top)rec.push('Kegiatan dengan anggaran terbesar: '+top+' (Rp '+num(T(gk[top]))+', '+pct(T(gk[top]),G)+').');
+    const nk=ag.filter(x=>!x.kodearkas).length;if(nk)rec.push('Melengkapi kode referensi ARKAS pada '+nk+' uraian belanja.');
+    const ns=ag.filter(x=>!x.sumber).length;if(ns)rec.push('Melengkapi sumber dana pada '+ns+' uraian belanja.');
+    rec.push('Menyesuaikan harga satuan dengan standar harga dan memastikan RAB selaras dengan RKT dan ARKAS sebelum disahkan.');
+    return {secs,recs:rec,n:ag.length};
+  };
+
   B.gabungan=function(c){
     const R0=B.ringkasan(c),secs=R0.secs.slice(),rec=R0.recs.slice();
-    const mods=[['KEADAAN PRASARANA (GEDUNG DAN RUANGAN)','prasarana'],['KEADAAN SARANA (INVENTARIS BARANG)','inventaris'],['PEMERIKSAAN FISIK (STOCK OPNAME)','stockopname'],['KONDISI BARANG','kondisi'],['MUTASI BARANG','mutasi'],['KERUSAKAN DAN TINDAK LANJUT','kerusakan'],['PEMELIHARAAN','pemeliharaan'],['PENGADAAN BARANG','pengadaan'],['PENGHAPUSAN ASET','penghapusan'],['PEMINJAMAN BARANG','peminjaman'],['MONITORING RUANGAN','monitoring']];
+    const mods=[['KEADAAN PRASARANA (GEDUNG DAN RUANGAN)','prasarana'],['KEADAAN SARANA (INVENTARIS BARANG)','inventaris'],['PEMERIKSAAN FISIK (STOCK OPNAME)','stockopname'],['KONDISI BARANG','kondisi'],['MUTASI BARANG','mutasi'],['KERUSAKAN DAN TINDAK LANJUT','kerusakan'],['PEMELIHARAAN','pemeliharaan'],['PROGRAM KERJA','program'],['ANGGARAN DAN RENCANA ANGGARAN BIAYA (RAB)','anggaran'],['PENGADAAN BARANG','pengadaan'],['PENGHAPUSAN ASET','penghapusan'],['PEMINJAMAN BARANG','peminjaman'],['MONITORING RUANGAN','monitoring']];
     mods.forEach(m=>{
       const R=B[m[1]](c);
       if(!R.n){c.emptyNames.push(m[0].replace(/ \(.*\)/,'').toLowerCase());return}
@@ -2861,7 +2922,7 @@ try{
     }
     const old=$('reportType');
     if(old){const card=old.closest('.card');if(card)card.style.display='none';
-      ['pengadaan','penghapusan','monitoring'].forEach(k=>{if(![...old.options].some(o=>o.value===k)){const o=document.createElement('option');o.value=k;o.textContent=(typeof modules!=='undefined'&&modules[k]&&modules[k].title)||k;old.appendChild(o)}})}
+      ['pengadaan','penghapusan','monitoring','program','anggaran'].forEach(k=>{if(![...old.options].some(o=>o.value===k)){const o=document.createElement('option');o.value=k;o.textContent=(typeof modules!=='undefined'&&modules[k]&&modules[k].title)||k;old.appendChild(o)}})}
   }
   function syncExcel(j,m){
     const rt=$('reportType');if(!rt)return;
