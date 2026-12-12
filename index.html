@@ -2396,6 +2396,520 @@ try{
 }catch(err){console.error('SIPRAS V6.2 gagal dimuat',err)}
 })();
 </script>
+<script id="v63-jenis-laporan">
+/* ================= SIPRAS V6.3 — JENIS LAPORAN BERFORMAT RESMI (aditif) =================
+   Tidak mengubah 3 laporan resmi V6.2. Menambahkan jenis laporan per modul dengan format
+   yang sama (kop, BAB, tabel rekap, analisis, pengesahan) + filter periode/status/gedung. */
+(function(){
+try{
+  const $=id=>document.getElementById(id);
+  const num=n=>Number(n||0).toLocaleString('id-ID');
+  const pct=(a,b)=>b?(a/b*100).toLocaleString('id-ID',{maximumFractionDigits:1})+'%':'0%';
+  const qty=a=>{const n=Number(a.jumlah);return (a.jumlah===''||a.jumlah==null||!isFinite(n))?1:n};
+  const longDate=d=>(d?new Date(d+'T00:00:00'):new Date()).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+  const shortDate=d=>{if(!d)return '';const x=new Date(String(d).length>10?d:d+'T00:00:00');return isNaN(x)?String(d):x.toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'})};
+  const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','XXI','XXII','XXIII','XXIV','XXV'];
+  const OLD=['berjalan','lama','pinjam'];
+  const KOND=['Baik','Rusak Ringan','Rusak Berat'];
+  const DEF_LAW='1. Peraturan Pemerintah Nomor 27 Tahun 2014 tentang Pengelolaan Barang Milik Negara/Daerah.\n2. Peraturan Menteri Pendidikan Nasional Nomor 24 Tahun 2007 tentang Standar Sarana dan Prasarana untuk SD/MI, SMP/MTs, dan SMA/MA.\n3. Peraturan Menteri Dalam Negeri tentang Pedoman Pengelolaan Barang Milik Daerah yang berlaku.\n4. Ketentuan pengelolaan aset dan BOS yang berlaku pada satuan pendidikan.';
+
+  /* ---------- katalog jenis laporan ---------- */
+  const TYPES=[
+    ['ringkasan','Ringkasan Eksekutif Sarpras','LAPORAN RINGKASAN EKSEKUTIF SARANA DAN PRASARANA'],
+    ['gabungan','Laporan Gabungan Lengkap (semua modul)','LAPORAN GABUNGAN SARANA DAN PRASARANA'],
+    ['inventaris','Daftar Inventaris Barang','LAPORAN DAFTAR INVENTARIS BARANG'],
+    ['prasarana','Data Gedung & Ruangan (Prasarana)','LAPORAN DATA GEDUNG DAN RUANGAN'],
+    ['stockopname','Hasil Stock Opname / Pemeriksaan Fisik','LAPORAN HASIL STOCK OPNAME (PEMERIKSAAN FISIK)'],
+    ['kondisi','Riwayat Kondisi Barang','LAPORAN KONDISI BARANG'],
+    ['mutasi','Mutasi / Perpindahan Barang','LAPORAN MUTASI BARANG'],
+    ['kerusakan','Laporan Kerusakan','LAPORAN KERUSAKAN SARANA DAN PRASARANA'],
+    ['pemeliharaan','Pemeliharaan','LAPORAN PEMELIHARAAN SARANA DAN PRASARANA'],
+    ['pengadaan','Pengadaan Barang','LAPORAN PENGADAAN BARANG'],
+    ['penghapusan','Penghapusan Aset','LAPORAN USULAN PENGHAPUSAN ASET'],
+    ['peminjaman','Peminjaman Barang','LAPORAN PEMINJAMAN BARANG'],
+    ['monitoring','Monitoring Ruangan','LAPORAN MONITORING KONDISI RUANGAN']
+  ];
+  const TITLE=Object.fromEntries(TYPES.map(t=>[t[0],t[2]]));
+  const NAME=Object.fromEntries(TYPES.map(t=>[t[0],t[1]]));
+  const NEWKEYS=TYPES.map(t=>t[0]);
+  /* filter tambahan per jenis: [nama kolom, label, (opsi tetap)] */
+  const FLT={
+    inventaris:[['kondisi','Kondisi'],['kategori','Kategori']],
+    prasarana:[['kondisi','Kondisi Ruangan',['Baik','Rusak Ringan','Rusak Berat','Belum Dinilai']]],
+    stockopname:[['hasil','Hasil Pemeriksaan'],['kondisi','Kondisi Fisik']],
+    kondisi:[['kondisi','Kondisi']],
+    kerusakan:[['status','Status'],['prioritas','Prioritas']],
+    pemeliharaan:[['status','Status'],['jenis','Jenis Kegiatan']],
+    pengadaan:[['status','Status']],
+    penghapusan:[['status','Status']],
+    peminjaman:[['status','Status']]
+  };
+  const GEDUNG_TYPES=['inventaris','prasarana'];
+  const LAW_TYPES=['ringkasan','gabungan','inventaris','prasarana'];
+  const WIDE=['stockopname','mutasi','kerusakan','pemeliharaan','pengadaan','peminjaman','monitoring','gabungan','inventaris'];
+  const LATAR={
+    ringkasan:'Ringkasan eksekutif ini menyajikan gambaran singkat keadaan sarana dan prasarana sekolah beserta kegiatan pengelolaannya agar mudah dipahami pimpinan.',
+    gabungan:'Laporan gabungan ini menghimpun seluruh kegiatan pengelolaan sarana dan prasarana, mulai dari keadaan prasarana dan sarana, pemeriksaan fisik, kondisi, mutasi, kerusakan, pemeliharaan, pengadaan, penghapusan, hingga peminjaman, dalam satu dokumen.',
+    inventaris:'Inventaris barang merupakan dasar pengelolaan aset sekolah. Pendataan yang tertib mencakup nama, kategori, lokasi, kondisi, sumber dana, dan nilai perolehan barang.',
+    prasarana:'Prasarana berupa gedung dan ruangan merupakan tempat berlangsungnya kegiatan pembelajaran. Keadaan, jenis, dan kondisi ruangan perlu dipantau secara berkala.',
+    stockopname:'Stock opname atau pemeriksaan fisik dilakukan untuk mencocokkan data inventaris dengan keberadaan, lokasi, dan kondisi barang yang sebenarnya.',
+    kondisi:'Pemeriksaan kondisi barang dilakukan secara berkala untuk mengetahui tingkat kelayakan barang dan menentukan tindak lanjut yang diperlukan.',
+    mutasi:'Perpindahan barang antarruangan atau antarunit perlu dicatat agar lokasi dan penanggung jawab barang selalu sesuai dengan keadaan sebenarnya.',
+    kerusakan:'Kerusakan sarana dan prasarana dapat mengganggu kelancaran pembelajaran sehingga perlu dilaporkan dan ditindaklanjuti secara cepat dan terdokumentasi.',
+    pemeliharaan:'Pemeliharaan yang terencana dan terdokumentasi menjaga umur manfaat sarana dan prasarana serta menekan biaya perbaikan besar.',
+    pengadaan:'Pengadaan barang dilaksanakan untuk memenuhi kebutuhan sarana sekolah sesuai perencanaan dan ketersediaan anggaran.',
+    penghapusan:'Aset yang sudah tidak layak pakai perlu diusulkan penghapusannya sesuai prosedur agar pencatatan aset sekolah tetap akurat.',
+    peminjaman:'Peminjaman barang inventaris perlu dikendalikan agar barang yang keluar dapat dipantau, dikembalikan tepat waktu, dan terjaga kondisinya.',
+    monitoring:'Monitoring ruangan dilakukan untuk memeriksa kondisi atap, lantai/dinding, listrik, sanitasi, dan keamanan sebagai dasar perbaikan.'
+  };
+  const PURPOSE={
+    ringkasan:'memberikan gambaran ringkas keadaan sarana dan prasarana sebagai bahan evaluasi dan pengambilan keputusan pimpinan.',
+    gabungan:'menyajikan gambaran menyeluruh pengelolaan sarana dan prasarana sebagai bahan evaluasi, perencanaan (RKT/RKAS/ARKAS), dan tindak lanjut Rapor Pendidikan.',
+    inventaris:'menyajikan daftar dan rekapitulasi inventaris barang menurut kondisi, kategori, KIB, sumber dana, dan lokasi.',
+    prasarana:'menyajikan data gedung dan ruangan beserta kondisinya sebagai dasar perencanaan perbaikan dan pemanfaatan ruang.',
+    stockopname:'melaporkan hasil pemeriksaan fisik barang beserta temuan yang perlu ditindaklanjuti.',
+    kondisi:'melaporkan hasil pemeriksaan kondisi barang dan barang yang memerlukan perbaikan atau penggantian.',
+    mutasi:'melaporkan seluruh perpindahan barang pada periode laporan sebagai bahan penertiban lokasi barang.',
+    kerusakan:'melaporkan kerusakan yang terjadi, tingkat prioritas, status penanganan, dan perkiraan biayanya.',
+    pemeliharaan:'melaporkan kegiatan pemeliharaan yang telah dan akan dilaksanakan beserta biayanya.',
+    pengadaan:'melaporkan usulan dan realisasi pengadaan barang beserta anggarannya.',
+    penghapusan:'melaporkan usulan penghapusan aset beserta alasan dan statusnya.',
+    peminjaman:'melaporkan peminjaman barang inventaris, status pengembalian, dan keterlambatan.',
+    monitoring:'melaporkan hasil monitoring kondisi ruangan sebagai dasar tindak lanjut perbaikan.'
+  };
+  const CLOSE={ringkasan:'ringkasan eksekutif',gabungan:'laporan gabungan sarana dan prasarana'};
+
+  /* ---------- helper umum (gaya sama dengan V6.2) ---------- */
+  function tbl(head,body,al,foot){
+    return '<table class="v62t"><thead><tr>'+head.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
+      (body.length?body.map(r=>'<tr>'+r.map((c,i)=>'<td'+(al&&al[i]?' style="text-align:'+al[i]+'"':'')+'>'+esc(c==null||c===''?'-':c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+head.length+'" style="text-align:center">Tidak ada data pada periode ini.</td></tr>')+
+      (foot?'<tr class="foot">'+foot.map((c,i)=>'<td'+(al&&al[i]?' style="text-align:'+al[i]+'"':'')+'>'+esc(c)+'</td>').join('')+'</tr>':'')+'</tbody></table>'}
+  const cap=t=>'<p class="v63cap">'+esc(t)+'</p>';
+  const nar=t=>'<p>'+t+'</p>';
+  function group(arr,fn){const g={};arr.forEach(x=>{const k=fn(x)||'Lainnya';(g[k]=g[k]||[]).push(x)});return g}
+  const keys=o=>Object.keys(o).sort((a,b)=>a.localeCompare(b,'id'));
+  const sumF=(a,f)=>a.reduce((n,x)=>n+Number(x[f]||0),0);
+  const units=a=>a.reduce((n,x)=>n+qty(x),0);
+  const kU=(a,k)=>units(a.filter(x=>(x.kondisi||'Belum Dinilai')===k));
+  const roomOf=a=>a.ruanganNama||a.lokasi||'Belum ada lokasi';
+  const sortBy=(arr,f)=>arr.slice().sort((a,b)=>String(a[f]||'').localeCompare(String(b[f]||'')));
+  function inR(d,from,to){if(!d||(!from&&!to))return true;d=String(d).slice(0,10);return (!from||d>=from)&&(!to||d<=to)}
+  const dtf=key=>((typeof modules!=='undefined'&&modules[key]&&modules[key].fields.find(f=>f[2]==='date'))||['tanggal'])[0];
+  const monthLab=k=>/^\d{4}-\d{2}$/.test(k)?new Date(k+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'}):k;
+  function distTab(arr,fn,label){
+    const g=group(arr,fn),ks=keys(g);
+    return tbl(['No',label,'Jumlah','Persentase'],ks.map((k,i)=>[i+1,k,g[k].length,pct(g[k].length,arr.length)]),['center','','center','right'],['','JUMLAH',arr.length,arr.length?'100%':'0%']);
+  }
+  function recapK(arr,fn,label,showNilai){
+    const g=group(arr,fn),ks=keys(g),ex=showNilai?1:0;
+    const row=(a)=>[a.length,num(units(a)),num(kU(a,'Baik')),num(kU(a,'Rusak Ringan')),num(kU(a,'Rusak Berat')),num(kU(a,'Belum Dinilai'))].concat(showNilai?[num(sumF(a,'nilai'))]:[]);
+    return tbl(['No',label,'Jenis','Unit','Baik','Rusak Ringan','Rusak Berat','Belum Dinilai'].concat(ex?['Nilai (Rp)']:[]),
+      ks.map((k,i)=>[i+1,k].concat(row(g[k]))),['center','','center','right','right','right','right','right'].concat(ex?['right']:[]),['','JUMLAH'].concat(row(arr)));
+  }
+  function recapN(arr,fn,label){
+    const g=group(arr,fn),ks=keys(g);
+    return tbl(['No',label,'Jenis','Unit','Nilai (Rp)'],ks.map((k,i)=>[i+1,k,g[k].length,num(units(g[k])),num(sumF(g[k],'nilai'))]),['center','','center','right','right'],['','JUMLAH',arr.length,num(units(arr)),num(sumF(arr,'nilai'))]);
+  }
+  function monthTab(arr,df,valHead,valFn){
+    const g=group(arr,x=>String(x[df]||'').slice(0,7)||'Tanpa tanggal'),ks=Object.keys(g).sort();
+    return tbl(['No','Bulan','Jumlah Catatan'].concat(valHead?[valHead]:[]),ks.map((k,i)=>[i+1,monthLab(k),g[k].length].concat(valHead?[valFn(g[k])]:[])),['center','','center'].concat(valHead?['right']:[]));
+  }
+  const hasil=(arr,f,v)=>arr.filter(x=>x[f]===v).length;
+  const PRIO=['Darurat','Tinggi','Sedang','Rendah'];
+
+  /* ---------- konteks laporan ---------- */
+  function getM(){db.settings=db.settings||{};return db.settings.reportMeta=db.settings.reportMeta||{}}
+  function ctx(m,type){
+    const p=db.profile||{},act=Number(db.years&&db.years.activeYear||p.year||new Date().getFullYear());
+    let from='',to='',label,custom=!!(m.dfrom||m.dto);
+    if(custom){from=m.dfrom||'';to=m.dto||'';label=from&&to?'Periode '+longDate(from)+' s.d. '+longDate(to):from?'Sejak '+longDate(from):'Sampai dengan '+longDate(to)}
+    else if(m.periode==='ganjil'){from=act+'-07-01';to=act+'-12-31';label='Semester Ganjil Tahun '+act}
+    else if(m.periode==='genap'){from=act+'-01-01';to=act+'-06-30';label='Semester Genap Tahun '+act}
+    else if(m.periode==='semua'){label='Seluruh Periode (Tahun Anggaran '+act+')'}
+    else{from=act+'-01-01';to=act+'-12-31';label='Tahun Anggaran '+act}
+    const gedung=GEDUNG_TYPES.includes(type)&&m.gedungF?rows('gedung').find(g=>g._id===m.gedungF)||null:null;
+    return {p,act,from,to,label,custom,m,type,gedung,undated:0,rinci:m.rinci!==false,analisis:m.analisis!==false,emptyNames:[]};
+  }
+  function applyFlt(c,key,a){
+    if(c.type!==key||!FLT[key]||key==='prasarana')return a;
+    [c.m.f1,c.m.f2].forEach((v,i)=>{const f=FLT[key][i];if(v&&f)a=a.filter(r=>(r[f[0]]||'')===v)});return a;
+  }
+  function get(c,key){
+    const df=dtf(key);let a=rows(key);
+    if(c.from||c.to){c.undated+=a.filter(r=>!r[df]).length;a=a.filter(r=>inR(r[df],c.from,c.to))}
+    return sortBy(applyFlt(c,key,a),df);
+  }
+  function invBase(c){
+    let a=rows('inventaris').filter(x=>x.assetStatus!=='Dihapuskan');
+    if(c.gedung)a=a.filter(x=>x.gedungId===c.gedung._id||(x.gedungNama&&x.gedungNama===c.gedung.nama));
+    if(c.custom)a=a.filter(x=>inR(x.tanggal,c.from,c.to));
+    return applyFlt(c,'inventaris',a);
+  }
+  function sectionOf(c,type){return window.__v63B[type](c)}
+
+  /* ---------- pembuat isi per jenis laporan: {secs:[[judul,html]], recs:[], n:jumlah data} ---------- */
+  const B={};
+  B.ringkasan=function(c){
+    const p=c.p,inv=invBase(c),gd=rows('gedung'),rm=rows('ruangan'),rmK=r=>r.kondisi||'Belum Dinilai';
+    const tu=units(inv),tn=sumF(inv,'nilai'),baik=kU(inv,'Baik'),rr=kU(inv,'Rusak Ringan'),rb=kU(inv,'Rusak Berat'),belum=tu-baik-rr-rb;
+    const kr=get(c,'kerusakan'),pm=get(c,'pemeliharaan'),pg=get(c,'pengadaan'),mu=get(c,'mutasi'),ph=get(c,'penghapusan'),so=get(c,'stockopname'),pj=get(c,'peminjaman');
+    const pr=rows('peminjamanruang').filter(r=>inR((r.mulai||'').slice(0,10),c.from,c.to));
+    const krA=kr.filter(x=>x.status!=='Selesai'),tot=x=>Number(x.total||(Number(x.jumlah||0)*Number(x.harga||0)));
+    const rBaik=rm.filter(r=>rmK(r)==='Baik').length,rRB=rm.filter(r=>rmK(r)==='Rusak Berat').length,rRR=rm.filter(r=>rmK(r)==='Rusak Ringan').length;
+    const secs=[];
+    secs.push(['DATA UMUM SEKOLAH',tbl(['Uraian','Keterangan'],[['Nama Sekolah',p.school],['NPSN',p.npsn],['Alamat',p.address],['Kontak',p.contact],['Kepala Sekolah',p.principal],['Waka Sarana dan Prasarana',p.waka],['Tahun Anggaran / Tahun Inventaris',c.act],['Periode Laporan',c.label]],['',''])]);
+    secs.push(['RINGKASAN KEADAAN SARANA DAN PRASARANA',
+      nar('Sekolah memiliki '+gd.length+' gedung dan '+rm.length+' ruangan. Inventaris tercatat '+num(inv.length)+' jenis barang dengan total '+num(tu)+' unit senilai Rp '+num(tn)+'. Sebanyak '+pct(baik,tu)+' unit barang dalam kondisi baik.')+
+      tbl(['Indikator','Jumlah','Keterangan'],[
+        ['Jumlah gedung',gd.length,''],['Jumlah ruangan',rm.length,rBaik+' baik, '+rRR+' rusak ringan, '+rRB+' rusak berat'],
+        ['Jenis barang inventaris',num(inv.length),''],['Total unit barang',num(tu),''],['Nilai perolehan (Rp)',num(tn),''],
+        ['Barang kondisi baik (unit)',num(baik),pct(baik,tu)],['Barang rusak ringan (unit)',num(rr),pct(rr,tu)],['Barang rusak berat (unit)',num(rb),pct(rb,tu)],['Barang belum dinilai (unit)',num(belum),pct(belum,tu)]],['','right','']) ]);
+    secs.push(['RINGKASAN KEGIATAN PADA PERIODE LAPORAN',
+      tbl(['No','Kegiatan','Jumlah Catatan','Keterangan','Nilai (Rp)'],[
+        [1,'Pemeriksaan fisik (stock opname)',so.length,hasil(so,'hasil','Sesuai')+' sesuai, '+hasil(so,'hasil','Tidak Ditemukan')+' tidak ditemukan',''],
+        [2,'Mutasi barang',mu.length,num(units(mu))+' unit dipindahkan',''],
+        [3,'Laporan kerusakan',kr.length,(kr.length-krA.length)+' selesai, '+krA.length+' belum selesai',num(sumF(kr,'biaya'))],
+        [4,'Pemeliharaan',pm.length,hasil(pm,'status','Selesai')+' selesai',num(sumF(pm,'biaya'))],
+        [5,'Pengadaan barang',pg.length,hasil(pg,'status','Selesai')+' selesai',num(pg.reduce((n,x)=>n+tot(x),0))],
+        [6,'Usulan penghapusan aset',ph.length,hasil(ph,'status','Selesai')+' selesai',num(sumF(ph,'nilai'))],
+        [7,'Peminjaman barang',pj.length,pj.filter(x=>x.status!=='Dikembalikan').length+' belum dikembalikan',''],
+        [8,'Peminjaman ruang dan fasilitas',pr.length,pr.filter(x=>!['Selesai','Dibatalkan'].includes(x.status)).length+' masih aktif',num(sumF(pr.filter(x=>x.status!=='Dibatalkan'),'biaya'))]],
+        ['center','','center','','right'])]);
+    const urgent=krA.filter(x=>['Tinggi','Darurat'].includes(x.prioritas)),late=pm.filter(x=>x.status!=='Selesai'&&x.jadwal&&x.jadwal<todayISO()),
+          lateP=pj.filter(x=>x.status!=='Dikembalikan'&&x.kembali&&x.kembali<todayISO());
+    secs.push(['HAL YANG PERLU MENDAPAT PERHATIAN',
+      cap('A. Kerusakan Prioritas Tinggi / Darurat yang Belum Selesai')+tbl(['No','Tanggal','Lokasi','Barang / Fasilitas','Prioritas','Status'],urgent.map((x,i)=>[i+1,shortDate(x.tanggal),x.lokasi,x.objek,x.prioritas,x.status]),['center','','','','',''])+
+      cap('B. Pemeliharaan yang Melewati Jadwal')+tbl(['No','Barang / Fasilitas','Lokasi','Jadwal Berikutnya','Status'],late.map((x,i)=>[i+1,x.aset,x.lokasi,shortDate(x.jadwal),x.status]),['center','','','',''])+
+      cap('C. Peminjaman Barang yang Terlambat Dikembalikan')+tbl(['No','Peminjam','Barang','Batas Kembali','Status'],lateP.map((x,i)=>[i+1,x.peminjam,x.barang,shortDate(x.kembali),x.status]),['center','','','','']) ]);
+    const rec=['Kondisi sarana: '+pct(baik,tu)+' unit barang berkondisi baik, '+pct(rr,tu)+' rusak ringan, dan '+pct(rb,tu)+' rusak berat.'];
+    if(rm.length)rec.push('Kondisi prasarana: '+rBaik+' dari '+rm.length+' ruangan ('+pct(rBaik,rm.length)+') berkondisi baik'+(rRB?', serta '+rRB+' ruangan rusak berat yang perlu diprioritaskan':'')+'.');
+    if(urgent.length)rec.push('Segera menindaklanjuti '+urgent.length+' laporan kerusakan berprioritas tinggi/darurat.');
+    if(late.length)rec.push('Menjadwalkan ulang '+late.length+' kegiatan pemeliharaan yang melewati jadwal.');
+    if(lateP.length)rec.push('Menagih pengembalian '+lateP.length+' peminjaman barang yang terlambat.');
+    if(rb>0)rec.push('Mengusulkan rehabilitasi atau penghapusan '+num(rb)+' unit barang rusak berat.');
+    rec.push('Memasukkan kebutuhan hasil analisis ini ke dalam perencanaan anggaran (RKT/ARKAS).');
+    return {secs,recs:rec,n:inv.length+kr.length+pm.length+pg.length+mu.length+ph.length+so.length+pj.length};
+  };
+
+  B.inventaris=function(c){
+    const inv=invBase(c),tu=units(inv),tn=sumF(inv,'nilai'),baik=kU(inv,'Baik'),rr=kU(inv,'Rusak Ringan'),rb=kU(inv,'Rusak Berat'),belum=tu-baik-rr-rb;
+    const secs=[];
+    secs.push(['RINGKASAN INVENTARIS BARANG',
+      nar('Tercatat '+num(inv.length)+' jenis barang'+(c.gedung?' pada '+esc(c.gedung.nama):'')+' dengan total '+num(tu)+' unit senilai Rp '+num(tn)+'. Sebanyak '+pct(baik,tu)+' unit berada dalam kondisi baik.')+
+      tbl(['Uraian','Keterangan'],[['Jumlah jenis barang',num(inv.length)],['Total unit barang',num(tu)],['Total nilai perolehan (Rp)',num(tn)],['Jumlah lokasi / ruangan',Object.keys(group(inv,roomOf)).length]],['',''])]);
+    secs.push(['REKAPITULASI INVENTARIS',
+      cap('A. Menurut Kondisi')+tbl(['No','Kondisi','Jumlah Unit','Persentase'],[[1,'Baik',num(baik),pct(baik,tu)],[2,'Rusak Ringan',num(rr),pct(rr,tu)],[3,'Rusak Berat',num(rb),pct(rb,tu)],[4,'Belum Dinilai',num(belum),pct(belum,tu)]],['center','','right','right'],['','JUMLAH',num(tu),tu?'100%':'0%'])+
+      cap('B. Menurut Kategori')+recapK(inv,a=>a.kategori,'Kategori',true)+
+      cap('C. Menurut Kelompok KIB')+recapN(inv,a=>a.kib,'Kelompok KIB')+
+      cap('D. Menurut Sumber Dana')+recapN(inv,a=>a.sumber,'Sumber Dana')+
+      cap('E. Menurut Lokasi / Ruangan')+recapK(inv,roomOf,'Lokasi / Ruangan',false)]);
+    if(c.rinci){
+      const s=inv.slice().sort((a,b)=>roomOf(a).localeCompare(roomOf(b),'id')||String(a.nama||'').localeCompare(String(b.nama||''),'id'));
+      secs.push(['DAFTAR RINCI INVENTARIS BARANG',tbl(['No','Kode','Nama Barang','Merek / Spesifikasi','Kategori','Lokasi','Jml','Satuan','Kondisi','Nilai (Rp)'],s.map((a,i)=>[i+1,a.kode,a.nama,a.merk,a.kategori,roomOf(a),a.jumlah,a.satuan,a.kondisi||'Belum Dinilai',num(a.nilai)]),['center','','','','','','center','','','right'],['','','','','','JUMLAH UNIT',num(tu),'','NILAI',num(tn)])]);
+    }
+    const rec=['Kondisi sarana: '+pct(baik,tu)+' unit baik, '+pct(rr,tu)+' rusak ringan, '+pct(rb,tu)+' rusak berat.'];
+    if(rb)rec.push('Mengusulkan rehabilitasi atau penghapusan '+num(rb)+' unit barang rusak berat.');
+    if(rr)rec.push('Melaksanakan perbaikan terhadap '+num(rr)+' unit barang rusak ringan.');
+    if(belum)rec.push('Melengkapi penilaian kondisi untuk '+num(belum)+' unit yang belum dinilai.');
+    const noLoc=inv.filter(a=>!a.lokasi&&!a.ruanganId&&!a.ruanganNama).length;if(noLoc)rec.push('Melengkapi lokasi penempatan '+noLoc+' jenis barang.');
+    rec.push('Melakukan pemeriksaan fisik dan pembaruan data inventaris secara berkala.');
+    return {secs,recs:rec,n:inv.length};
+  };
+
+  B.prasarana=function(c){
+    let gd=rows('gedung'),rm=rows('ruangan');const rmK=r=>r.kondisi||'Belum Dinilai';
+    if(c.gedung){gd=gd.filter(g=>g._id===c.gedung._id);rm=rm.filter(r=>r.gedungId===c.gedung._id)}
+    if(c.m.f1)rm=rm.filter(r=>rmK(r)===c.m.f1);
+    const invAll=rows('inventaris').filter(a=>a.assetStatus!=='Dihapuskan'),old=rows('barangruangan');
+    const unitsIn=r=>units(invAll.filter(a=>a.ruanganId===r._id))+units(old.filter(a=>a.ruanganId===r._id));
+    const nB=rm.filter(r=>rmK(r)==='Baik').length,nR=rm.filter(r=>rmK(r)==='Rusak Ringan').length,nRB=rm.filter(r=>rmK(r)==='Rusak Berat').length,nN=rm.length-nB-nR-nRB;
+    const secs=[];
+    secs.push(['RINGKASAN PRASARANA',nar('Tercatat '+gd.length+' gedung dan '+rm.length+' ruangan; '+nB+' ruangan ('+pct(nB,rm.length)+') berkondisi baik'+(nRB?' dan '+nRB+' ruangan rusak berat':'')+'.')+
+      tbl(['Uraian','Keterangan'],[['Jumlah gedung',gd.length],['Jumlah ruangan',rm.length],['Total kapasitas ruangan',num(sumF(rm,'kapasitas'))],['Ruangan kondisi baik',nB],['Ruangan rusak ringan',nR],['Ruangan rusak berat',nRB],['Ruangan belum dinilai',nN]],['',''])]);
+    secs.push(['DAFTAR GEDUNG / BANGUNAN',tbl(['No','Kode','Nama Gedung','Luas (m²)','Tahun Perolehan','Jumlah Ruangan','Kondisi'],gd.map((g,i)=>[i+1,g.kode,g.nama,g.luas?num(g.luas):'',g.tahunPerolehan,rows('ruangan').filter(r=>r.gedungId===g._id).length,g.kondisiBangunan||'Belum Dinilai']),['center','','','right','center','center',''])]);
+    const rj=group(rm,r=>r.jenis);
+    secs.push(['REKAPITULASI RUANGAN MENURUT JENIS DAN KONDISI',tbl(['No','Jenis Ruangan','Jumlah','Baik','Rusak Ringan','Rusak Berat','Belum Dinilai'],keys(rj).map((k,i)=>{const a=rj[k];return [i+1,k,a.length,hasil(a.map(r=>({k:rmK(r)})),'k','Baik'),hasil(a.map(r=>({k:rmK(r)})),'k','Rusak Ringan'),hasil(a.map(r=>({k:rmK(r)})),'k','Rusak Berat'),hasil(a.map(r=>({k:rmK(r)})),'k','Belum Dinilai')]}),['center','','center','center','center','center','center'],['','JUMLAH',rm.length,nB,nR,nRB,nN])]);
+    if(c.rinci)secs.push(['DAFTAR RUANGAN',tbl(['No','Kode','Nama Ruangan','Gedung','Jenis','Kapasitas','Kondisi','Jumlah Unit Barang'],rm.map((r,i)=>{const g=gd.find(x=>x._id===r.gedungId)||rows('gedung').find(x=>x._id===r.gedungId);return [i+1,r.kode,r.nama,(g&&g.nama)||r.gedungNama,r.jenis,r.kapasitas,rmK(r),num(unitsIn(r))]}),['center','','','','','center','','right'])]);
+    const rec=[];
+    if(rm.length)rec.push('Kondisi prasarana: '+nB+' dari '+rm.length+' ruangan ('+pct(nB,rm.length)+') berkondisi baik.');
+    if(nRB)rec.push('Memprioritaskan rehabilitasi '+nRB+' ruangan rusak berat.');
+    if(nR)rec.push('Menjadwalkan perbaikan '+nR+' ruangan rusak ringan.');
+    if(nN)rec.push('Melengkapi penilaian kondisi '+nN+' ruangan yang belum dinilai.');
+    const emptyR=rm.filter(r=>!unitsIn(r));if(emptyR.length)rec.push('Melengkapi pendataan barang pada '+emptyR.length+' ruangan yang belum memiliki data barang.');
+    rec.push('Melakukan monitoring kondisi gedung dan ruangan secara berkala.');
+    return {secs,recs:rec,n:rm.length+gd.length};
+  };
+
+  B.stockopname=function(c){
+    const so=get(c,'stockopname'),sesuai=hasil(so,'hasil','Sesuai'),temuan=so.filter(x=>x.hasil&&x.hasil!=='Sesuai');
+    const secs=[];
+    secs.push(['RINGKASAN HASIL PEMERIKSAAN FISIK',nar('Pada periode ini dilakukan '+so.length+' pemeriksaan: '+sesuai+' sesuai ('+pct(sesuai,so.length)+') dan '+temuan.length+' memiliki temuan.')+distTab(so,x=>x.hasil,'Hasil Pemeriksaan')]);
+    const gp=group(so,x=>x.pemeriksa);
+    secs.push(['REKAPITULASI PEMERIKSAAN',cap('A. Menurut Kondisi Fisik')+distTab(so,x=>x.kondisi,'Kondisi Fisik')+cap('B. Menurut Petugas Pemeriksa')+tbl(['No','Petugas','Jumlah Pemeriksaan','Sesuai','Temuan'],keys(gp).map((k,i)=>[i+1,k,gp[k].length,hasil(gp[k],'hasil','Sesuai'),gp[k].filter(x=>x.hasil&&x.hasil!=='Sesuai').length]),['center','','center','center','center'])]);
+    secs.push(['TEMUAN YANG PERLU DITINDAKLANJUTI',tbl(['No','Tanggal','Kode','Barang','Lokasi Data','Lokasi Fisik','Hasil','Kondisi','Temuan / Tindak Lanjut'],temuan.map((x,i)=>[i+1,shortDate(x.tanggal),x.kode,x.barang,x.lokasiData,x.lokasiFisik,x.hasil,x.kondisi,x.catatan]),['center','','','','','','','',''])]);
+    if(c.rinci)secs.push(['DAFTAR RINCI PEMERIKSAAN',tbl(['No','Tanggal','Kode','Nama Barang','Lokasi Menurut Data','Lokasi Fisik','Hasil','Kondisi Fisik','Petugas'],so.map((x,i)=>[i+1,shortDate(x.tanggal),x.kode,x.barang,x.lokasiData,x.lokasiFisik,x.hasil,x.kondisi,x.pemeriksa]),['center','','','','','','','',''])]);
+    const rec=[];
+    if(so.length)rec.push('Tingkat kesesuaian data inventaris dengan keadaan fisik sebesar '+pct(sesuai,so.length)+'.');
+    const tf=hasil(so,'hasil','Tidak Ditemukan');if(tf)rec.push('Menelusuri '+tf+' barang yang tidak ditemukan dan menetapkan tindak lanjut (pencarian ulang atau usulan penghapusan).');
+    const pl=hasil(so,'hasil','Pindah Lokasi');if(pl)rec.push('Memperbarui data lokasi untuk '+pl+' barang yang berpindah lokasi.');
+    const js=hasil(so,'hasil','Jumlah Tidak Sesuai');if(js)rec.push('Mencocokkan kembali jumlah pada '+js+' barang yang jumlahnya tidak sesuai.');
+    rec.push('Melaksanakan stock opname secara berkala, minimal satu kali setiap semester.');
+    return {secs,recs:rec,n:so.length};
+  };
+
+  B.kondisi=function(c){
+    const kd=get(c,'kondisi'),bad=kd.filter(x=>x.kondisi&&x.kondisi!=='Baik');
+    const gl=group(kd,x=>x.lokasi),h=(a,k)=>hasil(a,'kondisi',k);
+    const secs=[];
+    secs.push(['RINGKASAN KONDISI BARANG',nar('Tercatat '+kd.length+' pemeriksaan kondisi; '+h(kd,'Baik')+' baik ('+pct(h(kd,'Baik'),kd.length)+') dan '+bad.length+' memerlukan perhatian.')+distTab(kd,x=>x.kondisi,'Kondisi')]);
+    secs.push(['REKAPITULASI MENURUT LOKASI',tbl(['No','Lokasi','Jumlah','Baik','Rusak Ringan','Rusak Berat','Tidak Ditemukan'],keys(gl).map((k,i)=>[i+1,k,gl[k].length,h(gl[k],'Baik'),h(gl[k],'Rusak Ringan'),h(gl[k],'Rusak Berat'),h(gl[k],'Tidak Ditemukan')]),['center','','center','center','center','center','center'],['','JUMLAH',kd.length,h(kd,'Baik'),h(kd,'Rusak Ringan'),h(kd,'Rusak Berat'),h(kd,'Tidak Ditemukan')])]);
+    secs.push(['BARANG YANG PERLU TINDAK LANJUT',tbl(['No','Tanggal','Kode','Barang','Lokasi','Kondisi','Tindak Lanjut'],bad.map((x,i)=>[i+1,shortDate(x.tanggal),x.kode,x.barang,x.lokasi,x.kondisi,x.tindaklanjut]),['center','','','','','',''])]);
+    if(c.rinci)secs.push(['DAFTAR RINCI PEMERIKSAAN KONDISI',tbl(['No','Tanggal','Kode','Nama Barang','Lokasi','Kondisi','Petugas'],kd.map((x,i)=>[i+1,shortDate(x.tanggal),x.kode,x.barang,x.lokasi,x.kondisi,x.pemeriksa]),['center','','','','','',''])]);
+    const rec=[];if(kd.length)rec.push('Sebanyak '+pct(h(kd,'Baik'),kd.length)+' hasil pemeriksaan menunjukkan kondisi baik.');
+    if(h(kd,'Rusak Berat'))rec.push('Mengusulkan rehabilitasi atau penghapusan '+h(kd,'Rusak Berat')+' barang rusak berat.');
+    if(h(kd,'Rusak Ringan'))rec.push('Memperbaiki '+h(kd,'Rusak Ringan')+' barang rusak ringan.');
+    if(h(kd,'Tidak Ditemukan'))rec.push('Menelusuri '+h(kd,'Tidak Ditemukan')+' barang yang tidak ditemukan.');
+    rec.push('Memperbarui kondisi pada data inventaris setelah pemeriksaan dan perbaikan.');
+    return {secs,recs:rec,n:kd.length};
+  };
+
+  B.mutasi=function(c){
+    const mu=get(c,'mutasi'),tu=units(mu),flow=group(mu,x=>(x.lokasiAsal||'-')+'  →  '+(x.lokasiTujuan||'-'));
+    const secs=[];
+    secs.push(['RINGKASAN MUTASI BARANG',nar('Pada periode ini terjadi '+mu.length+' transaksi mutasi dengan total '+num(tu)+' unit barang berpindah lokasi.')+
+      tbl(['Uraian','Keterangan'],[['Jumlah transaksi mutasi',mu.length],['Total unit dipindahkan',num(tu)],['Jumlah jenis barang',new Set(mu.map(x=>x.kode||x.barang)).size],['Jumlah lokasi tujuan',new Set(mu.map(x=>x.lokasiTujuan).filter(Boolean)).size]],['',''])]);
+    secs.push(['REKAPITULASI MUTASI',cap('A. Menurut Arah Perpindahan')+tbl(['No','Dari  →  Ke','Transaksi','Unit'],keys(flow).map((k,i)=>[i+1,k,flow[k].length,num(units(flow[k]))]),['center','','center','right'],['','JUMLAH',mu.length,num(tu)])+cap('B. Menurut Bulan')+monthTab(mu,'tanggal','Unit',a=>num(units(a)))]);
+    if(c.rinci)secs.push(['DAFTAR RINCI MUTASI',tbl(['No','Tanggal','Kode','Nama Barang','Jml','Lokasi Asal','Lokasi Tujuan','Alasan','Petugas','Persetujuan'],mu.map((x,i)=>[i+1,shortDate(x.tanggal),x.kode,x.barang,x.jumlah,x.lokasiAsal,x.lokasiTujuan,x.alasan,x.petugas,x.persetujuan]),['center','','','','center','','','','',''])]);
+    const rec=['Tercatat '+mu.length+' transaksi mutasi dengan '+num(tu)+' unit barang.'];
+    const noP=mu.filter(x=>!x.persetujuan).length;if(noP)rec.push('Melengkapi nomor persetujuan/referensi pada '+noP+' transaksi mutasi.');
+    rec.push('Memastikan data lokasi pada inventaris selalu diperbarui setiap terjadi perpindahan barang.');
+    return {secs,recs:rec,n:mu.length};
+  };
+
+  B.kerusakan=function(c){
+    const kr=get(c,'kerusakan'),akt=kr.filter(x=>x.status!=='Selesai'),sel=kr.filter(x=>x.status==='Selesai'),st=['Menunggu','Diproses','Selesai','Ditunda'];
+    const secs=[];
+    secs.push(['RINGKASAN LAPORAN KERUSAKAN',nar('Pada periode ini tercatat '+kr.length+' laporan kerusakan: '+sel.length+' selesai ditangani dan '+akt.length+' belum selesai. Perkiraan biaya seluruhnya Rp '+num(sumF(kr,'biaya'))+'.')+
+      cap('A. Menurut Prioritas dan Status')+tbl(['No','Prioritas'].concat(st,['Jumlah','Biaya (Rp)']),PRIO.map((p,i)=>{const a=kr.filter(x=>x.prioritas===p);return [i+1,p].concat(st.map(s=>hasil(a,'status',s)),[a.length,num(sumF(a,'biaya'))])}),['center',''].concat(st.map(()=>'center'),['center','right']),['','JUMLAH'].concat(st.map(s=>hasil(kr,'status',s)),[kr.length,num(sumF(kr,'biaya'))]))]);
+    const gl=group(kr,x=>x.lokasi);
+    secs.push(['REKAPITULASI MENURUT LOKASI',tbl(['No','Lokasi','Jumlah Laporan','Belum Selesai','Selesai','Biaya (Rp)'],keys(gl).map((k,i)=>[i+1,k,gl[k].length,gl[k].filter(x=>x.status!=='Selesai').length,hasil(gl[k],'status','Selesai'),num(sumF(gl[k],'biaya'))]),['center','','center','center','center','right'],['','JUMLAH',kr.length,akt.length,sel.length,num(sumF(kr,'biaya'))])]);
+    const ak=akt.slice().sort((a,b)=>PRIO.indexOf(a.prioritas)-PRIO.indexOf(b.prioritas));
+    secs.push(['KERUSAKAN YANG BELUM SELESAI',tbl(['No','Tanggal','Lokasi','Barang / Fasilitas','Uraian Kerusakan','Prioritas','Status','Biaya (Rp)'],ak.map((x,i)=>[i+1,shortDate(x.tanggal),x.lokasi,x.objek,x.kerusakan,x.prioritas,x.status,num(x.biaya)]),['center','','','','','','','right'],['','','','','','','JUMLAH',num(sumF(akt,'biaya'))])]);
+    if(c.rinci)secs.push(['DAFTAR RINCI LAPORAN KERUSAKAN',tbl(['No','Tanggal','Pelapor','Lokasi','Barang / Fasilitas','Uraian Kerusakan','Prioritas','Status','Biaya (Rp)','Tindak Lanjut'],kr.map((x,i)=>[i+1,shortDate(x.tanggal),x.pelapor,x.lokasi,x.objek,x.kerusakan,x.prioritas,x.status,num(x.biaya),x.catatan]),['center','','','','','','','','right',''],['','','','','','','','JUMLAH',num(sumF(kr,'biaya')),''])]);
+    const rec=[kr.length?'Sebanyak '+pct(sel.length,kr.length)+' laporan kerusakan telah diselesaikan.':'Tidak ada laporan kerusakan pada periode ini.'];
+    const urg=akt.filter(x=>['Tinggi','Darurat'].includes(x.prioritas));if(urg.length)rec.push('Mendahulukan '+urg.length+' laporan kerusakan berprioritas tinggi/darurat yang belum selesai.');
+    const tg=hasil(kr,'status','Ditunda');if(tg)rec.push('Meninjau kembali '+tg+' laporan yang ditunda dan menetapkan jadwal penanganan.');
+    if(akt.length)rec.push('Menganggarkan biaya penanganan kerusakan yang belum selesai sebesar Rp '+num(sumF(akt,'biaya'))+' dalam RKT/ARKAS.');
+    return {secs,recs:rec,n:kr.length};
+  };
+
+  B.pemeliharaan=function(c){
+    const pm=get(c,'pemeliharaan'),sel=pm.filter(x=>x.status==='Selesai'),jd=pm.filter(x=>x.jadwal&&x.status!=='Selesai').sort((a,b)=>String(a.jadwal).localeCompare(String(b.jadwal))),gj=group(pm,x=>x.jenis);
+    const secs=[];
+    secs.push(['RINGKASAN PEMELIHARAAN',nar('Tercatat '+pm.length+' kegiatan pemeliharaan ('+sel.length+' selesai) dengan total biaya Rp '+num(sumF(pm,'biaya'))+'.')+distTab(pm,x=>x.status,'Status')]);
+    secs.push(['REKAPITULASI MENURUT JENIS KEGIATAN',tbl(['No','Jenis Kegiatan','Jumlah','Selesai','Biaya (Rp)'],keys(gj).map((k,i)=>[i+1,k,gj[k].length,hasil(gj[k],'status','Selesai'),num(sumF(gj[k],'biaya'))]),['center','','center','center','right'],['','JUMLAH',pm.length,sel.length,num(sumF(pm,'biaya'))])]);
+    secs.push(['JADWAL PEMELIHARAAN BERIKUTNYA',tbl(['No','Barang / Fasilitas','Lokasi','Jenis','Jadwal Berikutnya','Status','Keterangan'],jd.map((x,i)=>[i+1,x.aset,x.lokasi,x.jenis,shortDate(x.jadwal),x.status,x.jadwal<todayISO()?'Melewati jadwal':'Sesuai jadwal']),['center','','','','','',''])]);
+    if(c.rinci)secs.push(['DAFTAR RINCI PEMELIHARAAN',tbl(['No','Tanggal','Barang / Fasilitas','Lokasi','Jenis Kegiatan','Pelaksana','Status','Hasil Pekerjaan','Biaya (Rp)'],pm.map((x,i)=>[i+1,shortDate(x.tanggal),x.aset,x.lokasi,x.jenis,x.petugas,x.status,x.hasil,num(x.biaya)]),['center','','','','','','','','right'],['','','','','','','','JUMLAH',num(sumF(pm,'biaya'))])]);
+    const late=jd.filter(x=>x.jadwal<todayISO());
+    const rec=['Pada periode ini terlaksana '+sel.length+' dari '+pm.length+' kegiatan pemeliharaan.'];
+    if(late.length)rec.push('Menjadwalkan ulang '+late.length+' kegiatan pemeliharaan yang melewati jadwal.');
+    rec.push('Menyusun jadwal pemeliharaan rutin untuk seluruh sarana dan prasarana utama dan mengusulkan biayanya dalam RKT/ARKAS.');
+    return {secs,recs:rec,n:pm.length};
+  };
+
+  B.pengadaan=function(c){
+    const pg=get(c,'pengadaan'),tot=x=>Number(x.total||(Number(x.jumlah||0)*Number(x.harga||0))),T=a=>a.reduce((n,x)=>n+tot(x),0);
+    const gs=group(pg,x=>x.status),gd=group(pg,x=>x.sumber);
+    const secs=[];
+    secs.push(['RINGKASAN PENGADAAN BARANG',nar('Tercatat '+pg.length+' usulan/pengadaan dengan total anggaran Rp '+num(T(pg))+'; '+hasil(pg,'status','Selesai')+' di antaranya telah selesai.')+
+      tbl(['No','Status','Jumlah','Total Anggaran (Rp)'],keys(gs).map((k,i)=>[i+1,k,gs[k].length,num(T(gs[k]))]),['center','','center','right'],['','JUMLAH',pg.length,num(T(pg))])]);
+    secs.push(['REKAPITULASI MENURUT SUMBER DANA',tbl(['No','Sumber Dana','Jumlah','Total Anggaran (Rp)'],keys(gd).map((k,i)=>[i+1,k,gd[k].length,num(T(gd[k]))]),['center','','center','right'],['','JUMLAH',pg.length,num(T(pg))])]);
+    if(c.rinci)secs.push(['DAFTAR RINCI PENGADAAN',tbl(['No','Tanggal','Pengusul','Barang / Pekerjaan','Spesifikasi','Volume','Satuan','Harga Satuan (Rp)','Total (Rp)','Sumber Dana','Status'],pg.map((x,i)=>[i+1,shortDate(x.tanggal),x.pengusul,x.barang,x.spesifikasi,x.jumlah,x.satuan,num(x.harga),num(tot(x)),x.sumber,x.status]),['center','','','','','center','','right','right','',''],['','','','','','','','JUMLAH',num(T(pg)),'',''])]);
+    const rec=['Total kebutuhan pengadaan tercatat Rp '+num(T(pg))+' pada '+pg.length+' usulan.'];
+    const diu=pg.filter(x=>['Diusulkan','Disetujui','Proses'].includes(x.status));if(diu.length)rec.push('Menindaklanjuti '+diu.length+' usulan pengadaan yang masih dalam proses (nilai Rp '+num(T(diu))+').');
+    rec.push('Menyelaraskan usulan pengadaan dengan prioritas kebutuhan dan anggaran dalam RKT/ARKAS.');
+    return {secs,recs:rec,n:pg.length};
+  };
+
+  B.penghapusan=function(c){
+    const ph=get(c,'penghapusan');
+    const secs=[];
+    secs.push(['RINGKASAN USULAN PENGHAPUSAN ASET',nar('Tercatat '+ph.length+' usulan penghapusan dengan total nilai Rp '+num(sumF(ph,'nilai'))+'.')+
+      (()=>{const g=group(ph,x=>x.status);return tbl(['No','Status','Jumlah Usulan','Unit','Nilai (Rp)'],keys(g).map((k,i)=>[i+1,k,g[k].length,num(units(g[k])),num(sumF(g[k],'nilai'))]),['center','','center','right','right'],['','JUMLAH',ph.length,num(units(ph)),num(sumF(ph,'nilai'))])})()]);
+    if(c.rinci)secs.push(['DAFTAR RINCI USULAN PENGHAPUSAN',tbl(['No','Tanggal','Kode','Nama Aset','Jml','Alasan Penghapusan','Nilai (Rp)','Status','No. Berita Acara'],ph.map((x,i)=>[i+1,shortDate(x.tanggal),x.kode,x.nama,x.jumlah,x.alasan,num(x.nilai),x.status,x.dokumen]),['center','','','','center','','right','',''],['','','','','','JUMLAH',num(sumF(ph,'nilai')),'',''])]);
+    const rec=['Tercatat '+ph.length+' usulan penghapusan aset.'];
+    const draf=ph.filter(x=>['Draf','Diajukan'].includes(x.status));if(draf.length)rec.push('Menyelesaikan proses '+draf.length+' usulan yang masih berstatus draf/diajukan.');
+    const nb=ph.filter(x=>x.status==='Selesai'&&!x.dokumen).length;if(nb)rec.push('Melengkapi nomor berita acara pada '+nb+' penghapusan yang telah selesai.');
+    rec.push('Memastikan data inventaris diperbarui setelah penghapusan disetujui.');
+    return {secs,recs:rec,n:ph.length};
+  };
+
+  B.peminjaman=function(c){
+    const pj=get(c,'peminjaman'),t=todayISO(),belum=pj.filter(x=>x.status!=='Dikembalikan'),late=belum.filter(x=>x.kembali&&x.kembali<t),gu=group(pj,x=>x.unit);
+    const secs=[];
+    secs.push(['RINGKASAN PEMINJAMAN BARANG',nar('Tercatat '+pj.length+' transaksi peminjaman: '+hasil(pj,'status','Dikembalikan')+' telah dikembalikan dan '+belum.length+' belum dikembalikan'+(late.length?' ('+late.length+' melewati batas waktu)':'')+'.')+distTab(pj,x=>x.status,'Status')]);
+    secs.push(['REKAPITULASI MENURUT KELAS / UNIT PEMINJAM',tbl(['No','Kelas / Unit','Transaksi','Unit Barang','Belum Dikembalikan'],keys(gu).map((k,i)=>[i+1,k,gu[k].length,num(units(gu[k])),gu[k].filter(x=>x.status!=='Dikembalikan').length]),['center','','center','center','center'],['','JUMLAH',pj.length,num(units(pj)),belum.length])]);
+    secs.push(['PEMINJAMAN YANG BELUM DIKEMBALIKAN',tbl(['No','Tanggal Pinjam','Peminjam','Kelas / Unit','Barang','Jml','Batas Kembali','Status'],belum.map((x,i)=>[i+1,shortDate(x.tanggal),x.peminjam,x.unit,x.barang,x.jumlah,shortDate(x.kembali),x.kembali&&x.kembali<t?'Terlambat':x.status]),['center','','','','','center','',''])]);
+    if(c.rinci)secs.push(['DAFTAR RINCI PEMINJAMAN BARANG',tbl(['No','Tanggal Pinjam','Peminjam','Kelas / Unit','Barang','Jml','Rencana Kembali','Dikembalikan','Kondisi Kembali','Status'],pj.map((x,i)=>[i+1,shortDate(x.tanggal),x.peminjam,x.unit,x.barang,x.jumlah,shortDate(x.kembali),shortDate(x.aktual),x.kondisi,x.status]),['center','','','','','center','','','',''])]);
+    const rec=['Tercatat '+pj.length+' transaksi peminjaman barang.'];
+    if(late.length)rec.push('Menagih pengembalian '+late.length+' barang yang melewati batas waktu.');
+    const rs=pj.filter(x=>['Rusak','Tidak Lengkap'].includes(x.kondisi)).length;if(rs)rec.push('Menindaklanjuti '+rs+' barang yang dikembalikan dalam kondisi rusak/tidak lengkap.');
+    rec.push('Menertibkan pencatatan peminjaman dan pemeriksaan kondisi barang saat dipinjam dan dikembalikan.');
+    return {secs,recs:rec,n:pj.length};
+  };
+
+  B.monitoring=function(c){
+    const mo=get(c,'monitoring'),AS=[['atap','Atap / Plafon'],['lantai','Lantai / Dinding'],['listrik','Instalasi Listrik'],['sanitasi','Air / Sanitasi'],['keamanan','Keamanan Ruangan']],OP=['Baik','Perlu Perbaikan','Rusak'];
+    const prob=mo.map(x=>({x,list:AS.filter(a=>x[a[0]]&&x[a[0]]!=='Baik').map(a=>a[1]+' ('+x[a[0]]+')')})).filter(o=>o.list.length);
+    const secs=[];
+    secs.push(['RINGKASAN MONITORING RUANGAN',nar('Dilakukan '+mo.length+' kali monitoring ruangan; '+prob.length+' di antaranya menemukan aspek yang perlu perbaikan.')+
+      cap('Rekapitulasi Hasil Menurut Aspek')+tbl(['No','Aspek Pemeriksaan'].concat(OP),AS.map((a,i)=>[i+1,a[1]].concat(OP.map(o=>hasil(mo,a[0],o)))),['center',''].concat(OP.map(()=>'center')))]);
+    secs.push(['RUANGAN YANG PERLU TINDAK LANJUT',tbl(['No','Tanggal','Ruangan','Aspek Bermasalah','Temuan dan Rekomendasi'],prob.map((o,i)=>[i+1,shortDate(o.x.tanggal),o.x.ruangan,o.list.join('; '),o.x.catatan]),['center','','','',''])]);
+    if(c.rinci)secs.push(['DAFTAR RINCI MONITORING',tbl(['No','Tanggal','Ruangan','Petugas'].concat(AS.map(a=>a[1]),['Temuan']),mo.map((x,i)=>[i+1,shortDate(x.tanggal),x.ruangan,x.pemeriksa].concat(AS.map(a=>x[a[0]]),[x.catatan])),['center','','',''].concat(AS.map(()=>''),['']))]);
+    const rec=['Terdapat '+prob.length+' hasil monitoring dengan aspek yang perlu diperbaiki.'];
+    AS.forEach(a=>{const r=hasil(mo,a[0],'Rusak');if(r)rec.push('Memprioritaskan perbaikan '+a[1].toLowerCase()+' pada '+r+' ruangan yang dinilai rusak.')});
+    rec.push('Melakukan monitoring ruangan secara berkala dan mencatat tindak lanjutnya.');
+    return {secs,recs:rec,n:mo.length};
+  };
+
+  B.gabungan=function(c){
+    const R0=B.ringkasan(c),secs=R0.secs.slice(),rec=R0.recs.slice();
+    const mods=[['KEADAAN PRASARANA (GEDUNG DAN RUANGAN)','prasarana'],['KEADAAN SARANA (INVENTARIS BARANG)','inventaris'],['PEMERIKSAAN FISIK (STOCK OPNAME)','stockopname'],['KONDISI BARANG','kondisi'],['MUTASI BARANG','mutasi'],['KERUSAKAN DAN TINDAK LANJUT','kerusakan'],['PEMELIHARAAN','pemeliharaan'],['PENGADAAN BARANG','pengadaan'],['PENGHAPUSAN ASET','penghapusan'],['PEMINJAMAN BARANG','peminjaman'],['MONITORING RUANGAN','monitoring']];
+    mods.forEach(m=>{
+      const R=B[m[1]](c);
+      if(!R.n){c.emptyNames.push(m[0].replace(/ \(.*\)/,'').toLowerCase());return}
+      secs.push([m[0],R.secs.map((s,i)=>'<h3>'+String.fromCharCode(65+i)+'. '+esc(s[0].charAt(0)+s[0].slice(1).toLowerCase())+'</h3>'+s[1]).join('')]);
+      if(m[1]!=='prasarana'&&m[1]!=='inventaris')rec.push(...R.recs.slice(0,-1));
+    });
+    return {secs,recs:rec.filter((r,i,a)=>a.indexOf(r)===i),n:R0.n};
+  };
+  window.__v63B=B;
+
+  /* ---------- perakit dokumen resmi ---------- */
+  function head(p,lines,m){
+    const letter=db.settings.letterhead,logo=db.settings.logo;
+    return (letter?'<img class="v62letter" src="'+letter+'">':'<div class="v62kop">'+(logo?'<img class="v62logo" src="'+logo+'">':'')+'<div><div class="v62school">'+esc((p.school||'').toUpperCase())+'</div><div>'+esc(p.address||'')+'</div><div>'+esc(p.contact||'')+(p.npsn?' · NPSN '+esc(p.npsn):'')+'</div></div></div><hr class="v62hr">')
+      +'<div class="v62title">'+lines.map(esc).join('<br>')+'</div>'+(m.nomor?'<div class="v62nomor">Nomor: '+esc(m.nomor)+'</div>':'');
+  }
+  function sign(p,m){
+    return '<div class="v62sign"><div><br>Mengetahui,<br>Kepala Sekolah<br><br><br><br><b><u>'+esc(p.principal||'.........................')+'</u></b><br>NIP. '+esc(m.nipKepsek||'.........................')+'</div><div>'+esc(m.tempat||'')+', '+esc(longDate(m.tanggal))+'<br>Waka Sarana dan Prasarana<br><br><br><br><b><u>'+esc(p.waka||'.........................')+'</u></b><br>NIP. '+esc(m.nipWaka||'.........................')+'</div></div>';
+  }
+  function fltText(c){
+    const out=[];if(c.gedung)out.push('Gedung: '+c.gedung.nama);
+    (FLT[c.type]||[]).forEach((f,i)=>{const v=c.m['f'+(i+1)];if(v)out.push(f[1]+': '+v)});
+    return out;
+  }
+  function assemble(c,type){
+    const p=c.p,m=c.m,R=B[type](c);
+    let h=head(p,[TITLE[type],(p.school||'').toUpperCase(),c.label.toUpperCase()],m);
+    h+='<h2>BAB I — PENDAHULUAN</h2><h3>A. Latar Belakang</h3><p>Sarana dan prasarana merupakan unsur pendukung utama terselenggaranya proses pembelajaran yang bermutu. '+esc(LATAR[type])+' Laporan ini disusun oleh Wakil Kepala Sekolah Bidang Sarana dan Prasarana '+esc(p.school||'')+' berdasarkan data yang tercatat dalam aplikasi SIPRAS.</p>';
+    let L='B';
+    if(LAW_TYPES.includes(type)){h+='<h3>B. Dasar Hukum</h3><p style="white-space:pre-line">'+esc(m.hukum||DEF_LAW)+'</p>';L='C'}
+    h+='<h3>'+L+'. Maksud dan Tujuan</h3><p>Laporan ini bertujuan '+esc(PURPOSE[type])+'</p>';
+    L=String.fromCharCode(L.charCodeAt(0)+1);
+    const ft=fltText(c);
+    h+='<h3>'+L+'. Ruang Lingkup</h3><p>Periode laporan: '+esc(c.label)+'.'+(ft.length?' Filter yang diterapkan: '+esc(ft.join('; '))+'.':'')+(c.undated&&(c.from||c.to)?' Data yang tidak memiliki tanggal ('+c.undated+' catatan) tetap disertakan.':'')+(c.emptyNames.length?' Tidak terdapat data pada periode ini untuk: '+esc(c.emptyNames.join(', '))+'.':'')+'</p>';
+    let n=1;
+    R.secs.forEach(s=>{n++;h+='<h2>BAB '+ROMAN[n]+' — '+esc(s[0])+'</h2>'+s[1]});
+    if(c.analisis){n++;h+='<h2>BAB '+ROMAN[n]+' — ANALISIS DAN REKOMENDASI</h2><ol>'+R.recs.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>'+(m.catatan?'<h3>Catatan Tambahan</h3><p style="white-space:pre-line">'+esc(m.catatan)+'</p>':'')}
+    else if(m.catatan){n++;h+='<h2>BAB '+ROMAN[n]+' — CATATAN</h2><p style="white-space:pre-line">'+esc(m.catatan)+'</p>'}
+    n++;h+='<h2>BAB '+ROMAN[n]+' — PENUTUP</h2><p>Demikian '+(CLOSE[type]||'laporan '+NAME[type].toLowerCase())+' ini disusun berdasarkan data yang tercatat pada aplikasi SIPRAS untuk dipergunakan sebagaimana mestinya.</p>'+sign(p,m);
+    return h;
+  }
+  window.v63Build=function(type,meta){const m=Object.assign({periode:'tahunan',tempat:'Sanggau',tanggal:todayISO()},meta||getM());return assemble(ctx(m,type),type)};
+
+  /* ---------- antarmuka: perluas panel Laporan Resmi ---------- */
+  const st=document.createElement('style');
+  st.textContent='.v63cap{font-weight:700;margin:12px 0 3px!important;text-align:left!important}.v62t td{word-break:break-word}.v63hint{grid-column:1/-1;margin:0}';
+  document.head.appendChild(st);
+  const pageSt=document.createElement('style');pageSt.id='v63page';document.head.appendChild(pageSt);
+
+  function optsFor(type,idx){
+    const f=(FLT[type]||[])[idx];if(!f)return [];
+    if(f[2])return f[2];
+    const set=new Set();
+    if(typeof modules!=='undefined'&&modules[type]){const fd=modules[type].fields.find(x=>x[0]===f[0]);if(fd&&fd[3])fd[3].forEach(v=>set.add(v))}
+    rows(type).forEach(r=>{if(r[f[0]])set.add(r[f[0]])});
+    return [...set];
+  }
+  function renderFilters(type){
+    const box=$('v63flt');if(!box)return;const m=getM();
+    box.innerHTML=(FLT[type]||[]).map((f,i)=>'<div class="field"><label>Filter '+esc(f[1])+'</label><select id="v63f'+(i+1)+'" onchange="v62Generate()"><option value="">Semua</option>'+optsFor(type,i).map(o=>'<option value="'+esc(o)+'"'+(m['f'+(i+1)]===o?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select></div>').join('');
+    const gw=$('v63gwrap');if(gw)gw.style.display=GEDUNG_TYPES.includes(type)?'':'none';
+  }
+  function ensureUI(){
+    const sel=$('v62jenis');if(!sel||sel.dataset.v63)return;sel.dataset.v63='1';
+    const og=document.createElement('optgroup');og.label='Laporan Per Modul (format resmi)';
+    TYPES.forEach((t,i)=>{const o=document.createElement('option');o.value=t[0];o.textContent=(i+4)+'. '+t[1];og.appendChild(o)});
+    sel.appendChild(og);
+    const m=getM();if(m.jenis&&[...sel.options].some(o=>o.value===m.jenis))sel.value=m.jenis;
+    const pw=$('v62pwrap');
+    if(pw&&!$('v63box')){
+      const gd=rows('gedung');
+      pw.insertAdjacentHTML('afterend','<div id="v63box" style="display:none;display:contents">'
+        +'<div class="field"><label>Dari Tanggal (opsional)</label><input type="date" id="v63from" value="'+esc(m.dfrom||'')+'" onchange="v62Generate()"></div>'
+        +'<div class="field"><label>Sampai Tanggal (opsional)</label><input type="date" id="v63to" value="'+esc(m.dto||'')+'" onchange="v62Generate()"></div>'
+        +'<p class="small muted v63hint">Jika tanggal diisi, rentang tanggal ini dipakai menggantikan Periode Laporan. Data tanpa tanggal tetap disertakan.</p>'
+        +'<div class="field" id="v63gwrap"><label>Filter Gedung</label><select id="v63ged" onchange="v62Generate()"><option value="">Semua gedung</option>'+gd.map(g=>'<option value="'+esc(g._id)+'"'+(m.gedungF===g._id?' selected':'')+'>'+esc(g.nama)+'</option>').join('')+'</select></div>'
+        +'<div id="v63flt" style="display:contents"></div>'
+        +'<div class="field"><label>Orientasi Cetak</label><select id="v63ori" onchange="v62Generate()"><option value="auto"'+((m.ori||'auto')==='auto'?' selected':'')+'>Otomatis</option><option value="portrait"'+(m.ori==='portrait'?' selected':'')+'>Potret</option><option value="landscape"'+(m.ori==='landscape'?' selected':'')+'>Lanskap</option></select></div>'
+        +'<div class="field"><label><input type="checkbox" id="v63rinci" '+(m.rinci!==false?'checked':'')+' onchange="v62Generate()"> Sertakan daftar rinci</label></div>'
+        +'<div class="field"><label><input type="checkbox" id="v63anal" '+(m.analisis!==false?'checked':'')+' onchange="v62Generate()"> Sertakan analisis dan rekomendasi</label></div>'
+        +'</div>');
+      const hint=document.querySelector('#v62Panel .small.muted');if(hint)hint.textContent='Pilih jenis laporan. Semua jenis disusun otomatis dari data yang sudah diinput, lengkap dengan kop, rekapitulasi, analisis, dan lembar pengesahan. Jenis nomor 4 dan seterusnya dapat difilter menurut tanggal, status, dan gedung.';
+    }
+    const old=$('reportType');
+    if(old){const card=old.closest('.card');if(card)card.style.display='none';
+      ['pengadaan','penghapusan','monitoring'].forEach(k=>{if(![...old.options].some(o=>o.value===k)){const o=document.createElement('option');o.value=k;o.textContent=(typeof modules!=='undefined'&&modules[k]&&modules[k].title)||k;old.appendChild(o)}})}
+  }
+  function syncExcel(j,m){
+    const rt=$('reportType');if(!rt)return;
+    const v=({gabungan:'semua',prasarana:'ruangan'})[j]||j;
+    rt.value=[...rt.options].some(o=>o.value===v)?v:'ringkasan';
+    if($('reportFrom'))$('reportFrom').value=m.dfrom||'';if($('reportTo'))$('reportTo').value=m.dto||'';
+  }
+  function orient(m,j){const o=m.ori||'auto';return o==='auto'?(WIDE.includes(j)&&m.rinci!==false?'landscape':'portrait'):o}
+
+  const origGen=window.v62Generate,origToggle=window.v62Toggle,origWord=window.v62Word;
+  window.v62Toggle=function(){
+    ensureUI();const sel=$('v62jenis');if(!sel)return origToggle&&origToggle();
+    const j=sel.value,isNew=NEWKEYS.includes(j),bx=$('v63box');
+    if(bx)bx.style.display=isNew?'contents':'none';
+    if(!isNew){pageSt.textContent='';return origToggle()}
+    const m=getM();if(m.fltType!==j){m.f1='';m.f2='';m.fltType=j}
+    ['v62gwrap','v62lampwrap'].forEach(id=>{if($(id))$(id).style.display='none'});
+    if($('v62pwrap'))$('v62pwrap').style.display='';
+    renderFilters(j);window.v62Generate();
+  };
+  window.v62Generate=function(){
+    ensureUI();const sel=$('v62jenis');
+    if(!sel||!NEWKEYS.includes(sel.value)){if(!NEWKEYS.includes(sel&&sel.value))pageSt.textContent='';return origGen()}
+    const j=sel.value,m=getM();
+    m.jenis=j;m.periode=$('v62per').value;m.nomor=$('v62nomor').value;m.tempat=$('v62tempat').value;m.tanggal=$('v62tgl').value||todayISO();m.nipKepsek=$('v62nk').value;m.nipWaka=$('v62nw').value;m.hukum=$('v62hukum').value;m.catatan=$('v62cat').value;
+    m.dfrom=$('v63from')?$('v63from').value:'';m.dto=$('v63to')?$('v63to').value:'';m.gedungF=$('v63ged')?$('v63ged').value:'';
+    m.f1=$('v63f1')?$('v63f1').value:'';m.f2=$('v63f2')?$('v63f2').value:'';m.ori=$('v63ori')?$('v63ori').value:'auto';
+    m.rinci=$('v63rinci')?$('v63rinci').checked:true;m.analisis=$('v63anal')?$('v63anal').checked:true;
+    saveDB();syncExcel(j,m);
+    pageSt.textContent='@page{size:A4 '+orient(m,j)+';margin:18mm 16mm}';
+    let html;try{html=assemble(ctx(m,j),j)}catch(e){console.error('V6.3 laporan gagal',e);html='<div class="v61-issue bad">Laporan gagal dibuat: '+esc(e.message)+'</div>'}
+    window.__v62html=html;
+    const box=$('reportPreview');if(box)box.innerHTML='<article class="v62doc report-document">'+html+'</article>';
+  };
+  window.v62Word=function(){
+    const sel=$('v62jenis'),j=sel&&sel.value;
+    if(!NEWKEYS.includes(j))return origWord();
+    if(!window.__v62html)window.v62Generate();
+    const m=getM(),land=orient(m,j)==='landscape';
+    const css='body{font-family:"Times New Roman";font-size:12pt}table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:3px 5px;font-size:10pt;vertical-align:top}th{background:#e8e8e8}h2{font-size:13pt}h3{font-size:12pt}.v62sign{width:100%}.v62break{page-break-after:always}.v62kop{text-align:center}.v62logo{width:80px}.v62title{text-align:center;font-weight:bold;font-size:14pt}.v62nomor{text-align:center}.v62school{font-size:16pt;font-weight:bold}.v63cap{font-weight:bold}';
+    const page=land?'@page Section1{size:29.7cm 21cm;mso-page-orientation:landscape;margin:2cm}div.Section1{page:Section1}':'@page Section1{size:21cm 29.7cm;margin:2cm}div.Section1{page:Section1}';
+    const doc='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Laporan Sarpras</title><style>'+page+css+'</style></head><body><div class="Section1">'+window.__v62html.replace('class="v62sign"','class="v62sign" style="width:100%"')+'</div></body></html>';
+    download(new Blob(['\ufeff',doc],{type:'application/msword'}),'Laporan_'+j+'_'+(db.profile.school||'Sekolah').replace(/\W+/g,'_')+'_'+todayISO()+'.doc');
+  };
+  if(typeof current!=='undefined'&&current==='laporan'&&$('v62jenis'))window.v62Toggle();
+}catch(err){console.error('SIPRAS V6.3 gagal dimuat',err)}
+})();
+</script>
 <script id="nav-groups-js">
 (function(){
   var nav=document.getElementById('nav'); if(!nav) return;
