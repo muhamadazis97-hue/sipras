@@ -3024,6 +3024,210 @@ try{
 }catch(err){console.error('SIPRAS V6.4 gagal dimuat',err)}
 })();
 </script>
+<script id="v65-ekspor-excel-laporan">
+/* ================= SIPRAS V6.5 — EKSPOR EXCEL SESUAI LAPORAN YANG TAMPIL =================
+   Membaca laporan yang sedang tampil (kop, BAB, tabel, tanda tangan) lalu menulisnya ke file .xlsx
+   dengan format rapi: angka bisa dijumlah di Excel, teks otomatis turun baris, lebar kolom menyesuaikan. */
+(function(){
+try{
+  const X=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+  const COL=n=>{let s='';n=Number(n);while(n>0){const r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s};
+  const NUMH=/jml|jumlah|unit|nilai|harga|total|biaya|anggaran|realisasi|volume|kapasitas|luas|sisa|transaksi|selesai|baik|rusak|belum|temuan|sesuai|tahun anggaran|kegiatan|catatan$/i;
+  const NOTNUM=/kode|nomor|no\. |npsn|nip|telp|kontak|tahun perolehan|tahun$/i;
+  /* ---------- registri gaya ---------- */
+  const xfs=[],xfIdx={};
+  function S(o){o=Object.assign({font:0,fill:0,border:0,h:'',v:'top',wrap:1,fmt:0},o||{});const k=JSON.stringify(o);if(!(k in xfIdx)){xfIdx[k]=xfs.length;xfs.push(o)}return xfIdx[k]}
+  S({wrap:0});
+  function stylesXml(){
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>'
+    +'<fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font><font><i/><sz val="11"/><name val="Calibri"/></font></fonts>'
+    +'<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9EAF7"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEEEEE"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFC9DDF0"/><bgColor indexed="64"/></patternFill></fill></fills>'
+    +'<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF8FA3B5"/></left><right style="thin"><color rgb="FF8FA3B5"/></right><top style="thin"><color rgb="FF8FA3B5"/></top><bottom style="thin"><color rgb="FF8FA3B5"/></bottom><diagonal/></border></borders>'
+    +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+xfs.length+'">'
+    +xfs.map(o=>'<xf numFmtId="'+o.fmt+'" fontId="'+o.font+'" fillId="'+o.fill+'" borderId="'+o.border+'" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment'+(o.h?' horizontal="'+o.h+'"':'')+' vertical="'+o.v+'"'+(o.wrap?' wrapText="1"':'')+'/></xf>').join('')
+    +'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  }
+  /* ---------- pembaca laporan (DOM -> blok) ---------- */
+  const txt=n=>(n.textContent||'').replace(/\u00a0/g,' ');
+  function linesOf(el){ // pecah menurut <br>, simpan penanda tebal
+    const out=[{t:'',b:false}];
+    (function walk(n,bold){n.childNodes.forEach(c=>{
+      if(c.nodeType===3){const l=out[out.length-1];l.t+=c.nodeValue.replace(/\s+/g,' ');if(bold&&c.nodeValue.trim())l.b=true}
+      else if(c.nodeType===1){if(c.tagName==='BR')out.push({t:'',b:false});else walk(c,bold||/^(B|STRONG|U)$/.test(c.tagName))}})})(el,false);
+    return out.map(l=>({t:l.t.trim(),b:l.b})).filter(l=>l.t);
+  }
+  function parseTable(t){
+    const head=[...t.querySelectorAll('thead th')].map(th=>txt(th).trim());
+    const body=[];
+    t.querySelectorAll('tbody tr').forEach(tr=>{
+      const cells=[...tr.children].map(td=>({t:txt(td).trim(),al:(td.style&&td.style.textAlign)||'',span:Number(td.getAttribute('colspan')||1)}));
+      body.push({cells,foot:tr.classList.contains('foot')});
+    });
+    return {head,body};
+  }
+  function readDoc(root){
+    const blocks=[],p=db.profile||{};
+    (function walk(el){
+      [...el.children].forEach(n=>{
+        const tag=n.tagName,cl=n.classList;
+        if(tag==='TABLE'){blocks.push({k:'table',v:parseTable(n)});return}
+        if(tag==='HR'||tag==='STYLE'||tag==='SCRIPT')return;
+        if(tag==='IMG'){if(cl.contains('v62letter')){blocks.push({k:'kop',v:[{t:(p.school||'').toUpperCase(),b:true,size:14},{t:p.address||''},{t:[p.contact,p.npsn?'NPSN '+p.npsn:''].filter(Boolean).join(' · ')}]})}return}
+        if(cl.contains('v62kop')){const d=n.querySelector('div');const ls=d?[...d.children].map(c=>txt(c).trim()).filter(Boolean):[];blocks.push({k:'kop',v:ls.map((t,i)=>({t:i?t:t,b:i===0,size:i===0?14:0}))});return}
+        if(cl.contains('v62title')){blocks.push({k:'title',v:linesOf(n)});return}
+        if(cl.contains('v62nomor')){blocks.push({k:'center',v:txt(n).trim()});return}
+        if(cl.contains('v62sign')){blocks.push({k:'sign',v:[...n.children].map(linesOf)});return}
+        if(cl.contains('v62break')){blocks.push({k:'gap'});return}
+        if(tag==='H1'||tag==='H2'){blocks.push({k:'h2',v:txt(n).trim()});return}
+        if(tag==='H3'||tag==='H4'){blocks.push({k:'h3',v:txt(n).trim()});return}
+        if(tag==='OL'||tag==='UL'){[...n.children].forEach((li,i)=>blocks.push({k:'p',v:(tag==='OL'?(i+1)+'. ':'• ')+txt(li).trim()}));return}
+        if(tag==='P'||tag==='LI'){const t=txt(n).trim();if(t)blocks.push({k:'p',v:t,bold:cl.contains('v63cap')||!!(n.firstElementChild&&/^(B|STRONG)$/.test(n.firstElementChild.tagName)&&txt(n.firstElementChild).trim()===t)});return}
+        if(n.querySelector('table,h2,h3,p,ol,ul,.v62sign')){walk(n);return}
+        const t=txt(n).trim();if(t)blocks.push({k:'p',v:t});
+      });
+    })(root);
+    return blocks;
+  }
+  /* ---------- penyusun sheet ---------- */
+  const isGrouped=s=>/^\d{1,3}(\.\d{3})+$/.test(s);
+  const toNum=s=>Number(s.replace(/\./g,''));
+  function build(blocks){
+    const tables=blocks.filter(b=>b.k==='table').map(b=>b.v);
+    const ncolOf=t=>Math.max(t.head.length,...t.body.map(r=>r.cells.reduce((n,c)=>n+c.span,0)),1);
+    const offOf=t=>/^no\.?$/i.test(t.head[0]||'')?0:1;           // tabel uraian/keterangan digeser ke kolom B
+    let total=1;tables.forEach(t=>{total=Math.max(total,offOf(t)+ncolOf(t))});
+    const W=new Array(total).fill(6);
+    // jenis kolom: apakah kolom terakhir tabel berisi teks (akan direntangkan)
+    function lastIsText(t){const j=ncolOf(t)-1;const vals=t.body.filter(r=>!r.foot&&r.cells.length>j).map(r=>r.cells[j].t).filter(v=>v&&v!=='-');if(!vals.length)return false;return vals.filter(v=>!isGrouped(v)&&!/^\d+([.,]\d+)?%?$/.test(v)).length>vals.length/2}
+    tables.forEach(t=>{
+      const n=ncolOf(t),off=offOf(t),stretch=n+off<total&&lastIsText(t);
+      for(let j=0;j<n;j++){
+        if(stretch&&j===n-1)continue;
+        let w=Math.min(28,Math.max(6,(t.head[j]||'').length*1.05+2));
+        t.body.forEach(r=>{const c=r.cells[j];if(c&&c.span===1&&!r.foot)w=Math.max(w,Math.min(34,c.t.split('\n').reduce((m,l)=>Math.max(m,l.length),0)*1.05+2))});
+        W[off+j]=Math.max(W[off+j],w);
+      }
+    });
+    if(W[0]<5)W[0]=5;
+    const sumW=a=>a.reduce((x,y)=>x+y,0),totalW=sumW(W);
+    const rows=[],merges=[];
+    const lines=(s,w)=>String(s).split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.length*1.12/Math.max(w,4))),0);
+    const addRow=(cells,ht)=>{rows.push({cells,ht});return rows.length};
+    const full=(text,style,ht,from)=>{ // sel digabung dari kolom 'from' sampai akhir
+      const r=addRow([],ht);const c0=from||0;const cells=[];for(let i=0;i<total;i++)cells.push(i===c0?{v:text,s:style}:(i>c0?{v:'',s:style}:null));
+      rows[r-1].cells=cells;if(total-c0>1)merges.push(COL(c0+1)+r+':'+COL(total)+r);return r};
+    const sBody=S({border:1}),sBodyC=S({border:1,h:'center'}),sBodyR=S({border:1,h:'right'});
+    blocks.forEach(b=>{
+      switch(b.k){
+        case 'kop':b.v.forEach(l=>{if(l.t)full(l.t,S({font:l.b?2:0,h:'center',wrap:1}),l.b?24:null)});break;
+        case 'title':b.v.forEach((l,i)=>full(l.t,S({font:3,h:'center'}),20));addRow([]);break;
+        case 'center':full(b.v,S({h:'center'}),null);break;
+        case 'gap':addRow([]);break;
+        case 'h2':addRow([]);full(b.v,S({font:3,fill:4,wrap:1}),Math.max(20,lines(b.v,totalW*0.95)*17));break;
+        case 'h3':full(b.v,S({font:1,wrap:1}),Math.max(16,lines(b.v,totalW*0.95)*15),0);break;
+        case 'p':full(b.v,S({font:b.bold?1:0,wrap:1}),Math.max(16,lines(b.v,totalW*0.95)*15),0);break;
+        case 'sign':{
+          addRow([]);const mid=Math.max(2,Math.ceil(total/2));const L=b.v[0]||[],Rr=b.v[1]||[],n=Math.max(L.length,Rr.length);
+          for(let i=0;i<n;i++){const cells=new Array(total).fill(null);
+            if(L[i])cells[1]={v:L[i].t,s:S({font:L[i].b?1:0,wrap:0})};
+            if(Rr[i])cells[Math.min(total-1,mid+1)]={v:Rr[i].t,s:S({font:Rr[i].b?1:0,wrap:0})};
+            addRow(cells,L[i]&&!L[i].t?18:null)}
+          break}
+        case 'table':{
+          const t=b.v,n=ncolOf(t),off=offOf(t),stretch=n+off<total&&lastIsText(t);
+          const colW=j=>(stretch&&j===n-1)?sumW(W.slice(off+j)):W[off+j];
+          // header
+          const hc=new Array(total).fill(null);
+          t.head.forEach((h,j)=>{hc[off+j]={v:h,s:S({font:1,fill:2,border:1,h:'center',v:'center'})}});
+          let hl=1;t.head.forEach((h,j)=>{hl=Math.max(hl,lines(h,colW(j)))});
+          const hr=addRow(hc,Math.max(20,hl*15+4));
+          if(stretch&&t.head.length)merges.push(COL(off+n)+hr+':'+COL(total)+hr);
+          if(stretch)for(let k=off+n;k<total;k++)hc[k]={v:'',s:S({font:1,fill:2,border:1,h:'center',v:'center'})};
+          t.body.forEach(r=>{
+            const cells=new Array(total).fill(null);let ci=0,maxl=1;const rn=rows.length+1;
+            r.cells.forEach(c=>{
+              const j=ci,header=t.head[j]||'',fontB=r.foot?1:0,fill=r.foot?3:0;
+              let v=c.t,val=v,isNum=false;
+              if(v&&v!=='-'&&!NOTNUM.test(header)){
+                if(isGrouped(v)){val=toNum(v);isNum=true}
+                else if(/^\d+$/.test(v)&&v.length<=12&&(NUMH.test(header)||/^no\.?$/i.test(header))&&!/^0\d/.test(v)){val=Number(v);isNum=true}
+              }
+              if(v==='-')val='-';
+              const al=c.al||(isNum?(/^no\.?$/i.test(header)?'center':(NUMH.test(header)?'right':'left')):'');
+              const st=S({font:fontB,fill:fill,border:1,h:al||'',fmt:isNum&&!/^no\.?$/i.test(header)?164:0,v:'top'});
+              const lastCol=(j+c.span-1===n-1);
+              const span=(stretch&&lastCol)?(total-(off+j)):c.span;
+              cells[off+j]={v:val,s:st,num:isNum};
+              for(let k=1;k<span;k++)cells[off+j+k]={v:'',s:st};
+              if(span>1)merges.push(COL(off+j+1)+rn+':'+COL(off+j+span)+rn);
+              const w=(stretch&&lastCol)?sumW(W.slice(off+j)):sumW(W.slice(off+j,off+j+c.span));
+              maxl=Math.max(maxl,isNum?1:lines(c.t,w));
+              ci+=c.span;
+            });
+            addRow(cells,Math.max(16,maxl*15+2));
+          });
+          addRow([]);
+          break}
+      }
+    });
+    return {rows,merges,W};
+  }
+  function sheetXml(sh,landscape){
+    const W=sh.W;
+    let x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>';
+    W.forEach((w,i)=>x+='<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.round(w*10)/10+'" customWidth="1"/>');
+    x+='</cols><sheetData>';
+    sh.rows.forEach((r,ri)=>{
+      x+='<row r="'+(ri+1)+'"'+(r.ht?' ht="'+r.ht+'" customHeight="1"':'')+'>';
+      r.cells.forEach((c,ci)=>{if(!c)return;const ref=COL(ci+1)+(ri+1);
+        if(typeof c.v==='number')x+='<c r="'+ref+'" s="'+c.s+'"><v>'+c.v+'</v></c>';
+        else x+='<c r="'+ref+'" s="'+c.s+'" t="inlineStr"><is><t xml:space="preserve">'+X(c.v)+'</t></is></c>'});
+      x+='</row>'});
+    x+='</sheetData>';
+    if(sh.merges.length)x+='<mergeCells count="'+sh.merges.length+'">'+sh.merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>';
+    x+='<printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="'+(landscape?'landscape':'portrait')+'" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;C&amp;P / &amp;N</oddFooter></headerFooter></worksheet>';
+    return x;
+  }
+  function makeXlsx(html,landscape){
+    const doc=new DOMParser().parseFromString('<div id="r">'+html+'</div>','text/html'),root=doc.getElementById('r');
+    const blocks=readDoc(root),sh=build(blocks);
+    const sx=sheetXml(sh,landscape),st=stylesXml();
+    const files=[
+      {name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'},
+      {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+      {name:'xl/workbook.xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Laporan" sheetId="1" r:id="rId1"/></sheets></workbook>'},
+      {name:'xl/_rels/workbook.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+      {name:'xl/styles.xml',data:st},
+      {name:'xl/worksheets/sheet1.xml',data:sx}
+    ];
+    return new Blob([v6Zip(files)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
+  window.v65MakeXlsx=makeXlsx;
+  const origExcel=window.v6ExportReportExcel;
+  window.v63Excel=function(){
+    try{
+      const sel=document.getElementById('v62jenis');
+      if(!sel)return origExcel&&origExcel();
+      if(!window.__v62html)window.v62Generate();
+      const j=sel.value,m=(db.settings&&db.settings.reportMeta)||{};
+      const wide=!['berjalan','lama','pinjam'].includes(j)?(m.ori==='landscape'||(m.ori!=='portrait'&&m.rinci!==false)):true;
+      const d=new Date(),iso=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+      download(makeXlsx(window.__v62html,wide),'Laporan_'+j+'_'+((db.profile&&db.profile.school)||'Sekolah').replace(/\W+/g,'_')+'_'+iso+'.xlsx');
+    }catch(e){console.error('Ekspor Excel gagal',e);alert('Ekspor Excel gagal: '+e.message)}
+  };
+  window.v6ExportReportExcel=function(){if(document.getElementById('v62jenis'))return window.v63Excel();return origExcel&&origExcel()};
+  /* tombol tambahan di panel Laporan Resmi */
+  const prevToggle=window.v62Toggle;
+  window.v62Toggle=function(){
+    const r=prevToggle.apply(this,arguments);
+    const w=document.querySelector('#v62Panel button[onclick="v62Word()"]');
+    if(w&&!document.querySelector('#v62Panel button[onclick="v63Excel()"]'))w.insertAdjacentHTML('afterend','<button class="btn" onclick="v63Excel()">Unduh Excel (.xlsx)</button>');
+    return r;
+  };
+  if(typeof current!=='undefined'&&current==='laporan'&&document.getElementById('v62jenis'))window.v62Toggle();
+}catch(err){console.error('SIPRAS V6.5 gagal dimuat',err)}
+})();
+</script>
 <script id="nav-groups-js">
 (function(){
   var nav=document.getElementById('nav'); if(!nav) return;
