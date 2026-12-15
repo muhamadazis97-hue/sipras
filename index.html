@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SIPRAS">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#123b63">
+<meta name="theme-color" content="#ffffff">
 <title>SIPRAS V6 — Sistem Informasi Sarana dan Prasarana SMP Negeri 2 Sanggau</title>
 <style>
 :root{--navy:#123b63;--blue:#1769aa;--blue2:#eaf3fb;--ink:#1d2939;--muted:#667085;--line:#e5eaf0;--bg:#f4f7fb;--white:#fff;--green:#16845b;--amber:#b7791f;--red:#c0392b;--shadow:0 8px 28px rgba(16,42,67,.07)}
@@ -152,6 +152,141 @@ body{-webkit-tap-highlight-color:transparent;padding-bottom:env(safe-area-inset-
 @media(max-width:700px){.v62-filters,.v62-sumgrid{grid-template-columns:1fr}.v62-kv{grid-template-columns:1fr}.v62-kv>div:nth-child(odd){border-bottom:0;padding-bottom:2px}.v62-row,.v62-relrow{flex-direction:column}.v62-badges{max-width:100%;justify-content:flex-start}}
 @media print{#modal{display:none!important}}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style id="theme-minimal-elegan">
+/* ===== Tema Minimalis Elegan — hanya lapisan tampilan, tidak mengubah data/fungsi ===== */
+:root{
+  --navy:#1b1f27;--blue:#2d5a5a;--blue2:#eef2f1;--ink:#1b1f27;--muted:#6b717b;
+  --line:#e4e6ea;--bg:#f7f7f6;--white:#fff;--green:#2f7a5b;--amber:#a8741a;--red:#b4443a;
+  --shadow:none;--glass-shadow:none;--glass-edge:transparent;--accent:#2d5a5a;
+  --serif:"DM Sans",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+body{background:var(--bg)!important;background-image:none!important;color:var(--ink);
+  font-family:"DM Sans",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:0;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.topbar h2,.welcome h1,.modulehead h1,.modalhead h3,.card h3,.brand strong,.stat .value,.v62-sumtotal b{font-family:var(--serif);font-weight:600;letter-spacing:-.01em}
+.topbar h2{font-size:18px}.welcome h1,.modulehead h1{font-size:26px}.card h3{font-size:16px}.stat .value{font-size:28px;font-weight:600}
+
+/* Sidebar terang */
+.sidebar{background:#fff!important;color:var(--ink);border-right:1px solid var(--line)!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:24px 14px}
+.brand{border-bottom:1px solid var(--line)!important;padding-bottom:20px}
+.brand strong{color:var(--ink)!important;font-size:18px;letter-spacing:.12em}.brand small{color:var(--muted)!important}
+.brandmark{background:var(--ink)!important;color:#fff!important;border-radius:10px;box-shadow:none!important;font-family:var(--serif);font-weight:500}
+.school-label{color:#9aa0a9!important;letter-spacing:.14em}
+.nav button{color:#4b515b!important;border-radius:8px;transition:background .15s,color .15s}
+.nav button:hover{background:#f3f4f5!important;color:var(--ink)!important;transform:none!important}
+.nav button.active{background:#f1f3f2!important;color:var(--ink)!important;font-weight:600}
+.nav .nav-group-head{color:#2a2f37!important;font-weight:600}
+.nav .nav-group-head .gcount{background:#f0f1f3!important;color:#7a808a!important}
+.nav .nav-group-head .chev{color:#9aa0a9!important}
+.nav .nav-group.open>.nav-group-head{color:var(--ink)!important}
+.nav .nav-group.has-active>.nav-group-head{background:transparent!important;color:var(--ink)!important}
+.nav .nav-group.has-active>.nav-group-head .gcount{background:var(--accent)!important;color:#fff!important}
+.nav .nav-group-inner{border-left:1px solid var(--line)!important}
+.nav .nav-group-inner button.active{background:#f1f3f2!important;color:var(--ink)!important;box-shadow:inset 2px 0 0 var(--accent)!important}
+.nav .ico{filter:grayscale(1);opacity:.72}
+
+/* Topbar */
+.topbar{background:rgba(255,255,255,.94)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-bottom:1px solid var(--line)!important;box-shadow:none!important}
+.avatar{background:#f1f3f2;color:var(--ink);box-shadow:none!important}
+
+/* Kartu, tabel, modal */
+.card,.tablewrap,.modalbox,.metric,.v61-todo button{background:#fff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:1px solid var(--line)!important;border-radius:10px!important;box-shadow:none!important}
+.card{padding:20px;transition:border-color .15s}.card:hover{transform:none!important;box-shadow:none!important;border-color:#d3d6db!important}
+.modalbox{box-shadow:0 24px 60px rgba(20,24,30,.14)!important}
+.modal{background:rgba(24,27,33,.38)!important;backdrop-filter:none!important}
+.modalhead,.modalfoot{border-color:var(--line)}
+.stat .symbol{background:#f3f5f4!important;border-radius:10px;box-shadow:none!important;filter:grayscale(1)}
+.stat .label{color:var(--muted);letter-spacing:.02em}
+.metric{padding:16px}.metric strong{font-family:var(--serif);font-weight:600}
+.v5-yearbar{background:#fff!important;backdrop-filter:none!important;border:1px solid var(--line)!important;border-radius:10px}
+.v5-yearbar select{background:#fff;border-color:var(--line)}
+
+/* Tabel */
+.data-table th{background:#fafaf9!important;color:#5d636d;font-weight:600;font-size:11px;letter-spacing:.04em;border-bottom:1px solid var(--line)}
+.data-table td{background:transparent!important;border-bottom:1px solid #eef0f2}
+.data-table tr:hover td{background:#fafbfa!important}
+
+/* Tombol */
+.btn{background:#fff!important;border:1px solid #d9dce1!important;color:var(--ink)!important;border-radius:8px!important;box-shadow:none!important;backdrop-filter:none!important;font-weight:500}
+.btn:hover{background:#f6f7f7!important;border-color:#c5c9cf!important}
+.btn.primary,.btn.dark{background:var(--ink)!important;border-color:var(--ink)!important;color:#fff!important}
+.btn.primary:hover,.btn.dark:hover{background:#30353f!important}
+.btn.danger{color:var(--red)!important;border-color:#ecd0cc!important}
+
+/* Input */
+.search,.field input,.field select,.field textarea,.v61-search-input,.v62-filters select{background:#fff!important;border:1px solid #dcdfe4!important;border-radius:8px!important}
+.field input:focus,.field select:focus,.field textarea:focus,.search:focus{border-color:var(--accent)!important;box-shadow:0 0 0 3px rgba(45,90,90,.12)!important;outline:none}
+:focus-visible{outline:2px solid var(--accent)}
+.field label{color:#4b515b;font-weight:600}
+
+/* Label status */
+.pill{border:0!important;background:#f0f1f3;color:#555b65;font-weight:600}
+.pill.good{background:#e9f3ee;color:#276a4d}.pill.warn{background:#f8f0de;color:#8a5f14}.pill.bad{background:#f7e9e7;color:#9c3a31}
+.v5-chip{background:#f0f2f1}
+
+/* Bar & progres */
+.bar,.progress-line,.v61-meter{background:#edeff1;height:6px}
+.bar span,.progress-line i{background:var(--accent)!important}
+.v61-meter i{background:var(--accent)}
+
+/* Notice & banner */
+.notice{background:#f6f8f8;border:1px solid #e1e7e7;color:#3f5a5a}
+.notice.warnbox,.v61-banner{background:#faf6ec;border-color:#eadfc3;color:#76560f}
+.notice.greenbox{background:#f0f6f2;border-color:#d5e5db;color:#2a6149}
+.v61-banner.red{background:#faefed;border-color:#efd3cf;color:#8e2f27}.v61-banner.blue{background:#f4f7f7;border-color:#e1e7e7;color:#3f5a5a}
+.v61-todo button{box-shadow:none!important}.v61-todo b{font-family:var(--serif);font-weight:600}
+.v61-issue.bad{background:#faefed}.v61-issue.warn{background:#faf4e6}.v61-issue.ok{background:#eef5f1}
+.filedrop{background:#fafaf9;border-color:#d6d9de;border-radius:10px}
+
+/* Pencarian global & ringkasan */
+.v62-item,.v62-rel{background:#fff;border-color:var(--line);border-radius:10px}
+.v62-item:hover,.v62-relrow:hover,.v61-result:hover{background:#f7f8f8;border-color:#dfe3e3}
+.v62-kv{border-color:var(--line);border-radius:10px}.v62-kv>div:nth-child(odd){background:#fafaf9}.v62-kv>div{border-color:#eef0f2}
+.v62-sum{background:#fafaf9;border-color:var(--line);border-radius:10px}.v62-sumtotal b{color:var(--ink)}
+.v62-sumrow{border-color:#ebedf0}.v62-sumh{letter-spacing:.06em}
+.v62-cat{background:#fff;border-color:#dcdfe4}.v62-cat b{color:var(--accent)}.v62-cat:hover{background:#f6f7f7}
+.v62-cat.on{background:var(--ink);border-color:var(--ink);color:#fff}.v62-cat.on b{color:#cfd8d8}
+.v62-hint{background:#faf6ec;border-color:#eadfc3}
+.footer{color:#a0a5ad}
+.empty{color:var(--muted)}
+
+/* Mode gelap (pilihan di Pengaturan tetap berfungsi) */
+body.dark{--bg:#121417;--ink:#ecedef;--muted:#9aa0aa;--line:#2a2e35;--blue2:#1c2423;--accent:#7fb3ad;--navy:#ecedef;--white:#181b20;
+  background:#121417!important;background-image:none!important;color:var(--ink)}
+body.dark .sidebar,body.dark .topbar{background:#16191d!important;border-color:var(--line)!important}
+body.dark .brand{border-color:var(--line)!important}
+body.dark .brand strong{color:var(--ink)!important}body.dark .brandmark{background:#ecedef!important;color:#16191d!important}
+body.dark .nav button,body.dark .nav .nav-group-head{color:#b4b9c2!important}
+body.dark .nav button:hover,body.dark .nav button.active,body.dark .nav .nav-group-inner button.active{background:#20242a!important;color:#fff!important}
+body.dark .nav .nav-group.open>.nav-group-head,body.dark .nav .nav-group.has-active>.nav-group-head{color:#fff!important}
+body.dark .nav .nav-group-head .gcount{background:#22262d!important;color:#9aa0aa!important}
+body.dark .nav .nav-group.has-active>.nav-group-head .gcount{background:var(--accent)!important;color:#121417!important}
+body.dark .card,body.dark .tablewrap,body.dark .modalbox,body.dark .metric,body.dark .v61-todo button,body.dark .v5-yearbar{background:#181b20!important;border-color:var(--line)!important;color:var(--ink)}
+body.dark .card:hover{border-color:#3a3f48!important}
+body.dark .data-table th{background:#1c2026!important;color:#b4b9c2;border-color:var(--line)}
+body.dark .data-table td{background:transparent!important;border-color:#23272d}body.dark .data-table tr:hover td{background:#1c2026!important}
+body.dark .btn{background:#1c2026!important;border-color:#333842!important;color:var(--ink)!important}
+body.dark .btn:hover{background:#23282f!important}
+body.dark .btn.primary,body.dark .btn.dark{background:#ecedef!important;border-color:#ecedef!important;color:#121417!important}
+body.dark .search,body.dark .field input,body.dark .field select,body.dark .field textarea,body.dark .v61-search-input,body.dark .v62-filters select,body.dark .v5-yearbar select{background:#1c2026!important;border-color:#333842!important;color:var(--ink)}
+body.dark .field label{color:#b4b9c2}
+body.dark .stat .symbol,body.dark .avatar,body.dark .v5-chip{background:#20262a!important}
+body.dark .pill{background:#242830;color:#c3c8d0}body.dark .pill.good{background:#1d2c25;color:#8fd0b0}body.dark .pill.warn{background:#2f2819;color:#e0b865}body.dark .pill.bad{background:#321f1d;color:#e59a92}
+body.dark .bar,body.dark .progress-line,body.dark .v61-meter{background:#262a31}
+body.dark .notice,body.dark .v61-banner.blue{background:#1a2121;border-color:#2b3535;color:#b9cfcc}
+body.dark .notice.warnbox,body.dark .v61-banner{background:#262114;border-color:#3b3320;color:#e0c68a}
+body.dark .notice.greenbox{background:#16231d;border-color:#243a2f;color:#a6d4bc}
+body.dark .v61-banner.red{background:#2a1a18;border-color:#43271f;color:#e5a8a0}
+body.dark .v62-item,body.dark .v62-rel,body.dark .v62-sum,body.dark .filedrop,body.dark .v62-cat{background:#1a1d22;border-color:var(--line);color:var(--ink)}
+body.dark .v62-kv>div:nth-child(odd){background:#1c2026;color:#c3c8d0}
+body.dark .v62-cat.on{background:#ecedef;color:#121417}
+body.dark .v62-item:hover,body.dark .v62-relrow:hover,body.dark .v61-result:hover{background:#20242a}
+body.dark .modal{background:rgba(0,0,0,.55)!important}
+
+@media(max-width:700px){.sidebar.open{box-shadow:10px 0 40px rgba(20,24,30,.18)!important}}
+@media print{.card,.tablewrap{border-color:#ccc!important}}
+</style>
+
 </head>
 <body>
 <div class="app">
@@ -3870,6 +4005,239 @@ try{
     },
     _build:build,_ensure:ensure
   };
+})();
+</script>
+
+<style id="gd-css">
+.gd-btn{display:inline-flex;align-items:center;gap:8px;max-width:180px}
+.gd-btn #gdLbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gd-dot{width:8px;height:8px;border-radius:50%;background:#b8bdc6;flex:none}
+.gd-btn[data-s="ok"] .gd-dot{background:var(--green)}
+.gd-btn[data-s="sync"] .gd-dot,.gd-btn[data-s="pending"] .gd-dot{background:var(--amber)}
+.gd-btn[data-s="error"] .gd-dot,.gd-btn[data-s="expired"] .gd-dot,.gd-btn[data-s="offline"] .gd-dot{background:var(--red)}
+.gd-user{display:flex;gap:12px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:10px;margin-bottom:14px}
+.gd-user img,.gd-ava{width:44px;height:44px;border-radius:50%;flex:none;object-fit:cover}
+.gd-ava{display:grid;place-items:center;background:#f1f3f2;color:var(--ink);font-weight:600}
+.gd-user b{display:block}.gd-user small{color:var(--muted);overflow-wrap:anywhere}
+.gd-status{font-size:13px;margin:0 0 14px}
+.gd-status.err{color:var(--red)}
+.gd-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.gd-chk{display:flex;gap:8px;align-items:center;font-size:13px;margin:10px 0;cursor:pointer}
+.gd-chk input{width:16px;height:16px}
+.gd-how{font-size:12px;margin:12px 0}.gd-how summary{cursor:pointer;font-weight:600;padding:4px 0}
+.gd-how ol{padding-left:18px;margin:8px 0}.gd-how li{margin:5px 0}.gd-how code{background:#f1f3f2;padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+body.dark .gd-ava,body.dark .gd-how code{background:#20262a}
+@media(max-width:700px){.gd-btn{max-width:120px;padding:8px 10px!important}}
+</style>
+<script id="sipras-google-drive">
+(function(){
+  /* Opsional: tempel Client ID Google di sini agar tidak perlu mengisi di tiap perangkat. */
+  var DEFAULT_CLIENT_ID='';
+
+  var K={cid:'sipras_gd_cid',on:'sipras_gd_on',auto:'sipras_gd_auto',user:'sipras_gd_user',last:'sipras_gd_last'};
+  var SCOPE='https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
+  var FILE='sipras_data.json';
+  var token=null,expires=0,timer=null,applying=false,busy=false,again=false,paused=false,state='off',msg='',open=false;
+
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null}
+  function cid(){return (ls(K.cid)||DEFAULT_CLIENT_ID||'').trim()}
+  function connected(){return ls(K.on)==='1'}
+  function autoOn(){return ls(K.auto)!=='0'}
+  function user(){try{return JSON.parse(ls(K.user)||'null')}catch(e){return null}}
+  function h(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function hasData(){try{return Object.keys(db.data||{}).some(function(k){return Array.isArray(db.data[k])&&db.data[k].length})}catch(e){return false}}
+  function fmt(ts){try{return new Date(Number(ts)).toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+
+  function loadGIS(){return new Promise(function(res,rej){
+    if(window.google&&google.accounts&&google.accounts.oauth2)return res();
+    var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+    s.onload=function(){res()};s.onerror=function(){rej(new Error('Layanan Google tidak dapat dimuat. Periksa koneksi internet.'))};
+    document.head.appendChild(s);
+  })}
+  function getToken(prompt){return loadGIS().then(function(){return new Promise(function(res,rej){
+    var c=cid();if(!c)return rej(new Error('Client ID belum diisi.'));
+    var tc=google.accounts.oauth2.initTokenClient({client_id:c,scope:SCOPE,
+      callback:function(r){if(r.error)return rej(new Error(r.error_description||r.error));token=r.access_token;expires=Date.now()+(Number(r.expires_in||3600)-60)*1000;res(token)},
+      error_callback:function(e){rej(new Error(e&&e.type==='popup_closed'?'Jendela login Google ditutup.':e&&e.type==='popup_failed_to_open'?'Pop-up diblokir browser. Izinkan pop-up lalu coba lagi.':'Login Google gagal.'))}});
+    tc.requestAccessToken({prompt:prompt});
+  })})}
+  function ensureToken(){
+    if(token&&Date.now()<expires)return Promise.resolve(token);
+    return getToken('none').catch(function(){throw new Error('Sesi Google berakhir')});
+  }
+  function api(url,opt){
+    return ensureToken().then(function(t){opt=opt||{};opt.headers=Object.assign({Authorization:'Bearer '+t},opt.headers||{});return fetch(url,opt)})
+    .then(function(r){
+      if(r.status===401){token=null;throw new Error('Sesi Google berakhir')}
+      if(!r.ok)return r.text().then(function(x){throw new Error('Drive '+r.status+(x?': '+x.slice(0,140):''))});
+      return r;
+    });
+  }
+  function findFile(){
+    return api('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=10&fields='+encodeURIComponent('files(id,modifiedTime)')+'&q='+encodeURIComponent("name='"+FILE+"'"))
+      .then(function(r){return r.json()}).then(function(j){var f=(j.files||[]).sort(function(a,b){return a.modifiedTime<b.modifiedTime?1:-1})[0];return f||null});
+  }
+  function download(id){return api('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media').then(function(r){return r.text()}).then(function(t){return JSON.parse(t)})}
+  function upload(json,id){
+    var b='sipras'+Date.now(),meta=id?{name:FILE}:{name:FILE,parents:['appDataFolder']};
+    var body='--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+b+'\r\nContent-Type: application/json\r\n\r\n'+json+'\r\n--'+b+'--';
+    var url='https://www.googleapis.com/upload/drive/v3/files'+(id?'/'+id:'')+'?uploadType=multipart&fields=id,modifiedTime';
+    return api(url,{method:id?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:body}).then(function(r){return r.json()});
+  }
+
+  function setState(s,m){state=s;msg=m||'';paint()}
+  function fail(e){
+    busy=false;var m=(e&&e.message)||String(e);
+    if(!navigator.onLine||/Failed to fetch|NetworkError|Load failed/i.test(m))return setState('offline');
+    if(/Sesi Google/i.test(m)){token=null;return setState('expired')}
+    setState('error',m);
+  }
+  function statusText(){
+    if(!connected())return msg||'Belum terhubung ke Google.';
+    var last=ls(K.last);
+    return {ok:'Tersimpan di Google Drive'+(last?' · '+fmt(last):''),pending:'Menunggu untuk disimpan…',sync:msg||'Menyinkronkan…',
+      offline:'Sedang offline. Akan dicoba lagi saat internet kembali.',expired:'Sesi Google berakhir. Tekan “Masuk ulang” untuk melanjutkan sinkron.',
+      error:msg||'Terjadi kesalahan.',off:''}[state]||'';
+  }
+
+  function push(){
+    if(!connected())return Promise.resolve();
+    if(busy){again=true;return Promise.resolve()}
+    busy=true;setState('sync','Menyimpan ke Drive…');
+    var json;try{db._savedAt=db._savedAt||Date.now();json=JSON.stringify({app:'SIPRAS',savedAt:db._savedAt,db:db})}catch(e){busy=false;return Promise.resolve(setState('error','Data tidak dapat disiapkan.'))}
+    return findFile().then(function(f){return upload(json,f&&f.id)}).then(function(){
+      ls(K.last,String(Date.now()));busy=false;setState('ok');if(again){again=false;schedule()}
+    }).catch(fail);
+  }
+  function schedule(){
+    if(!connected()||!autoOn()||paused||applying)return;
+    clearTimeout(timer);setState('pending');timer=setTimeout(push,4000);
+  }
+  function applyRemote(rem){
+    var x=rem&&rem.db;if(!x||typeof x!=='object'||!x.data)throw new Error('Data di Drive tidak dikenali.');
+    applying=true;
+    try{
+      x.profile=x.profile||emptyDB().profile;x.data=x.data||{};x.activity=Array.isArray(x.activity)?x.activity:[];x.settings=x.settings||{};
+      var prior=db;db=x;
+      if(typeof window.ensureV5==='function'){try{window.ensureV5()}catch(e){}}
+      if(!saveDB()){db=prior;throw new Error('Gagal menyimpan data ke perangkat ini.')}
+      render();
+    }finally{applying=false}
+  }
+  function initialSync(){
+    setState('sync','Memeriksa data di Drive…');
+    return findFile().then(function(f){
+      if(!f)return push();
+      return download(f.id).then(function(rem){
+        var lt=db._savedAt||0,rt=rem.savedAt||0;
+        if(!hasData()){applyRemote(rem);ls(K.last,String(Date.now()));return setState('ok')}
+        if(rt>lt+1500){
+          if(confirm('Data di Google Drive lebih baru ('+fmt(rt)+') daripada data di perangkat ini ('+(lt?fmt(lt):'belum ada')+').\n\nMuat data dari Drive? Salinan data perangkat ini akan diunduh dulu sebagai cadangan.')){
+            try{exportBackup()}catch(e){}
+            applyRemote(rem);ls(K.last,String(Date.now()));return setState('ok');
+          }
+          if(confirm('Timpa data di Drive dengan data perangkat ini?\n\nPilih Batal untuk menjeda sinkron otomatis; Anda bisa memilih sendiri lewat menu Google.')){return push()}
+          paused=true;return setState('error','Sinkron otomatis dijeda. Pilih “Simpan ke Drive” atau “Muat dari Drive”.');
+        }
+        return push();
+      });
+    }).catch(fail);
+  }
+  function connect(){
+    setState('sync','Membuka login Google…');
+    getToken('').then(function(){return fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+token}}).then(function(r){return r.json()})})
+    .then(function(u){
+      ls(K.user,JSON.stringify({name:u.name,given_name:u.given_name,email:u.email,picture:u.picture}));
+      ls(K.on,'1');if(ls(K.auto)===null)ls(K.auto,'1');paused=false;paint();return initialSync();
+    }).catch(function(e){if(connected())fail(e);else setState('off',e.message)});
+  }
+  function pull(){
+    setState('sync','Mengambil data dari Drive…');
+    findFile().then(function(f){
+      if(!f){setState('ok');return alert('Belum ada data SIPRAS di Google Drive Anda.')}
+      return download(f.id).then(function(rem){
+        if(!confirm('Muat data dari Drive ('+fmt(rem.savedAt)+')? Data di perangkat ini akan diganti. Salinan data perangkat ini diunduh dulu sebagai cadangan.')){return setState('ok')}
+        try{exportBackup()}catch(e){}
+        applyRemote(rem);paused=false;ls(K.last,String(Date.now()));setState('ok');
+      });
+    }).catch(fail);
+  }
+  function signOut(){
+    if(!confirm('Keluar dari Google? Data di perangkat ini dan di Drive tidak dihapus.'))return;
+    clearTimeout(timer);token=null;ls(K.on,null);ls(K.user,null);ls(K.last,null);paused=false;setState('off');
+  }
+
+  /* ===== Tampilan ===== */
+  function paint(){
+    var b=document.getElementById('gdBtn');if(!b)return;
+    var u=user();b.setAttribute('data-s',connected()?state:'off');
+    document.getElementById('gdLbl').textContent=connected()&&u?(u.given_name||u.name||'Akun'):'Masuk Google';
+    if(open){var a=document.activeElement;if(!a||a.id!=='gdCid')panel()}
+  }
+  function panel(){
+    var m=document.getElementById('gdModal');if(!m)return;
+    var u=user(),body='',foot='';
+    var httpsOK=location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1';
+    if(connected()){
+      var ava=u&&u.picture?'<img src="'+h(u.picture)+'" alt="" referrerpolicy="no-referrer">':'<div class="gd-ava">'+h(((u&&(u.name||u.email))||'G').charAt(0).toUpperCase())+'</div>';
+      body='<div class="gd-user">'+ava+'<div><b>'+h(u&&u.name||'Akun Google')+'</b><small>'+h(u&&u.email||'')+'</small></div></div>'
+        +'<p class="gd-status'+(state==='error'||state==='expired'||state==='offline'?' err':'')+'">'+h(statusText())+'</p>'
+        +'<label class="gd-chk"><input type="checkbox" id="gdAuto"'+(autoOn()?' checked':'')+'> Simpan otomatis ke Drive setiap data berubah</label>'
+        +'<div class="gd-actions">'
+        +(state==='expired'?'<button class="btn primary" data-gd="connect">Masuk ulang</button>':'')
+        +'<button class="btn'+(state==='expired'?'':' primary')+'" data-gd="push">Simpan ke Drive sekarang</button>'
+        +'<button class="btn" data-gd="pull">Muat dari Drive</button></div>'
+        +'<div class="notice" style="margin-top:14px">Data disimpan di folder privat aplikasi pada Google Drive Anda. Folder ini tidak tampil di daftar file Drive dan hanya dapat dibuka oleh SIPRAS. Salinan di perangkat ini tetap dipakai, jadi aplikasi berjalan saat offline.</div>';
+      foot='<button class="btn danger" data-gd="out">Keluar dari Google</button><button class="btn" data-gd="close">Tutup</button>';
+    }else{
+      body='<p>Hubungkan akun Google agar data SIPRAS tersimpan otomatis di Google Drive Anda dan dapat dibuka dari perangkat lain.</p>'
+        +(msg?'<p class="gd-status err">'+h(msg)+'</p>':'')
+        +(httpsOK?'':'<div class="notice warnbox">Login Google hanya berfungsi bila aplikasi dibuka lewat alamat <b>https://</b> (misalnya GitHub Pages), bukan dari file di perangkat.</div>')
+        +'<div class="field full" style="margin-top:10px"><label>Client ID Google</label><input id="gdCid" placeholder="xxxxxxxx.apps.googleusercontent.com" value="'+h(cid())+'" autocomplete="off" autocapitalize="off" spellcheck="false"></div>'
+        +'<details class="gd-how"'+(cid()?'':' open')+'><summary>Cara mendapatkan Client ID (gratis)</summary><ol>'
+        +'<li>Buka <b>console.cloud.google.com</b>, lalu buat project baru.</li>'
+        +'<li>Menu <b>APIs &amp; Services → Library</b>, cari <b>Google Drive API</b>, klik <b>Enable</b>.</li>'
+        +'<li>Menu <b>OAuth consent screen</b>: pilih <b>External</b>, isi nama aplikasi dan email Anda. Di bagian <b>Test users</b>, tambahkan email Google yang akan dipakai.</li>'
+        +'<li>Menu <b>Credentials → Create credentials → OAuth client ID</b>, jenis <b>Web application</b>.</li>'
+        +'<li>Pada <b>Authorized JavaScript origins</b>, isi: <code>'+h(location.origin)+'</code></li>'
+        +'<li>Salin <b>Client ID</b> yang muncul, tempel di kolom di atas, lalu tekan <b>Masuk dengan Google</b>.</li></ol></details>';
+      foot='<button class="btn" data-gd="close">Tutup</button><button class="btn primary" data-gd="connect">Masuk dengan Google</button>';
+    }
+    m.querySelector('.modalbody').innerHTML=body;m.querySelector('.modalfoot').innerHTML=foot;
+  }
+  function openPanel(){open=true;panel();document.getElementById('gdModal').classList.add('show');if(cid())loadGIS().catch(function(){})}
+  function closePanel(){open=false;document.getElementById('gdModal').classList.remove('show')}
+
+  function init(){
+    var ta=document.querySelector('.top-actions');if(!ta)return;
+    var btn=document.createElement('button');btn.className='btn gd-btn';btn.id='gdBtn';btn.type='button';btn.setAttribute('data-s','off');
+    btn.innerHTML='<span class="gd-dot"></span><span id="gdLbl">Masuk Google</span>';
+    ta.insertBefore(btn,ta.firstChild);btn.addEventListener('click',openPanel);
+    var m=document.createElement('div');m.className='modal';m.id='gdModal';
+    m.innerHTML='<div class="modalbox" style="width:min(520px,100%)"><div class="modalhead"><h3>Akun Google &amp; Drive</h3><button class="close" data-gd="close" aria-label="Tutup">×</button></div><div class="modalbody"></div><div class="modalfoot"></div></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click',function(e){
+      if(e.target===m)return closePanel();
+      var t=e.target.closest('[data-gd]');if(!t)return;var a=t.getAttribute('data-gd');
+      if(a==='close')closePanel();
+      else if(a==='connect'){var inp=document.getElementById('gdCid');if(inp){var v=inp.value.trim();if(!v){setState('off','Isi Client ID terlebih dahulu.');return}ls(K.cid,v)}connect()}
+      else if(a==='push'){paused=false;clearTimeout(timer);push()}
+      else if(a==='pull')pull();
+      else if(a==='out')signOut();
+    });
+    m.addEventListener('change',function(e){if(e.target.id==='gdAuto'){ls(K.auto,e.target.checked?'1':'0');if(e.target.checked)schedule();else{clearTimeout(timer);setState('ok')}}});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&open)closePanel()});
+    window.addEventListener('online',function(){if(connected()&&(state==='offline'||state==='error'))push()});
+
+    var _s=window.saveDB;
+    window.saveDB=saveDB=function(){var r=_s.apply(this,arguments);if(r!==false&&!applying)schedule();return r};
+
+    paint();
+    if(connected()&&cid()){
+      setTimeout(function(){getToken('none').then(initialSync).catch(function(){setState('expired')})},1500);
+    }
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
 
